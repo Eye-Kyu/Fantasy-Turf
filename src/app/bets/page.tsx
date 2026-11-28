@@ -1,3 +1,4 @@
+import { Coins, ListOrdered } from "lucide-react";
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { gameweeks } from "@/db/schema";
@@ -55,7 +56,7 @@ export default async function BetsPage({ searchParams }: { searchParams: Promise
 
       {current && (
         <section className="section">
-          <h2>Gameweek {current.number}</h2>
+          <h2><Coins aria-hidden="true" />Gameweek {current.number}</h2>
           <p className="muted">{open ? `Closes at kick-off, ${formatKickoff(current.kickoffAt)}` : "Closed"}</p>
           {board.map((match) => (
             <div key={match.matchId} className="card">
@@ -96,7 +97,7 @@ export default async function BetsPage({ searchParams }: { searchParams: Promise
       )}
 
       <section className="section">
-        <h2>Points table</h2>
+        <h2><ListOrdered aria-hidden="true" />Points table</h2>
         <div className="table-wrap">
           <table>
             <thead><tr><th>#</th><th>Name</th><th>Points</th></tr></thead>

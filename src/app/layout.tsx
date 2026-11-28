@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { Gabarito, Manrope } from "next/font/google";
+import { LogIn, LogOut, UserRound } from "lucide-react";
 import { can } from "@/lib/auth/permissions";
 import { getCurrentUser } from "@/server/current-user";
 import { logoutAction } from "./auth-actions";
@@ -11,7 +13,12 @@ export const metadata = {
   description: "Weekly street football in Nairobi, with fantasy squads on top.",
   manifest: "/manifest.webmanifest",
 };
-export const viewport = { themeColor: "#2a0a2e" };
+// The masthead's deep green (--color-paper-4), so the phone's browser bar matches it.
+export const viewport = { themeColor: "#00361a" };
+
+// Squeeze faces, self-hosted by next/font at build time (no request to Google at runtime).
+const gabarito = Gabarito({ subsets: ["latin"], weight: ["800"], variable: "--font-gabarito", display: "swap" });
+const manrope = Manrope({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-manrope", display: "swap" });
 
 const SECTIONS: NavItem[] = [
   { href: "/gameweeks", label: "Games" },
@@ -33,7 +40,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   if (user && can(user.role, "setTraits")) admin.push({ href: "/admin/traits", label: "Traits" });
 
   return (
-    <html lang="en">
+    <html lang="en" className={`${gabarito.variable} ${manrope.variable}`}>
       <body>
         <header className="masthead">
           <nav className="masthead-inner">
@@ -58,13 +65,19 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <div className="account">
                 {user ? (
                   <>
-                    {user.playerId && <Link href={`/players/${user.playerId}`} className="account-link">My profile</Link>}
+                    {user.playerId && (
+                      <Link href={`/players/${user.playerId}`} className="account-link" aria-label="My profile">
+                        <UserRound aria-hidden="true" /><span>My profile</span>
+                      </Link>
+                    )}
                     <form action={logoutAction}>
-                      <button type="submit" className="link on-field">Sign out</button>
+                      <button type="submit" className="link on-field" aria-label="Sign out">
+                        <LogOut aria-hidden="true" /><span>Sign out</span>
+                      </button>
                     </form>
                   </>
                 ) : (
-                  <Link href="/login" className="account-link">Sign in</Link>
+                  <Link href="/login" className="account-link"><LogIn aria-hidden="true" /><span>Sign in</span></Link>
                 )}
               </div>
             </div>

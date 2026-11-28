@@ -1,3 +1,4 @@
+import { Hand, Users } from "lucide-react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -61,7 +62,7 @@ export default async function GameweekPage({
 
       {user.playerId && (
         <section className="card">
-          <h2>Are you playing?</h2>
+          <h2><Hand aria-hidden="true" />Are you playing?</h2>
           <p className="muted">Your answer: <strong>{RSVP_LABEL[mine]}</strong></p>
           {open ? (
             <div className="row-actions">
@@ -80,7 +81,7 @@ export default async function GameweekPage({
       )}
 
       <section className="card">
-        <h2>Players</h2>
+        <h2><Users aria-hidden="true" />Players</h2>
         <ul className="plain">
           {attendance.map((player) => (
             <li key={player.playerId}>

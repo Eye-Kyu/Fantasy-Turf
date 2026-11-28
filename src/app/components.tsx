@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalendarDays, CircleCheck, CircleExclamationPoint, Gavel, ListOrdered, Users } from "lucide-react";
 import { errorMessage, noticeMessage } from "./messages";
 
 /** The error / confirmation banner for the `?error=` and `?saved=` URL codes. */
@@ -7,8 +8,8 @@ export function Notices({ error, saved }: { error?: string; saved?: string }) {
   const savedText = noticeMessage(saved);
   return (
     <>
-      {errorText && <p className="notice error" role="alert">{errorText}</p>}
-      {savedText && <p className="notice ok" role="status">{savedText}</p>}
+      {errorText && <p className="notice error" role="alert"><CircleExclamationPoint aria-hidden="true" />{errorText}</p>}
+      {savedText && <p className="notice ok" role="status"><CircleCheck aria-hidden="true" />{savedText}</p>}
     </>
   );
 }
@@ -102,10 +103,10 @@ export function FineList({ fines, voidAction }: { fines: FineRow[]; voidAction?:
 }
 
 const GAMEWEEK_PAGES = [
-  { path: "", label: "Overview" },
-  { path: "/teams", label: "Teams" },
-  { path: "/points", label: "Points" },
-  { path: "/fines", label: "Fines" },
+  { path: "", label: "Overview", Icon: CalendarDays },
+  { path: "/teams", label: "Teams", Icon: Users },
+  { path: "/points", label: "Points", Icon: ListOrdered },
+  { path: "/fines", label: "Fines", Icon: Gavel },
 ] as const;
 
 /** The tab row shared by a gameweek's overview, teams, points and fines pages. */
@@ -114,7 +115,7 @@ export function GameweekNav({ gameweekId, current }: { gameweekId: string; curre
     <nav className="segmented" aria-label="Gameweek pages">
       {GAMEWEEK_PAGES.map((page) => (
         <Link key={page.path} href={`/gameweeks/${gameweekId}${page.path}`} aria-current={page.path === current ? "page" : undefined}>
-          {page.label}
+          <page.Icon aria-hidden="true" />{page.label}
         </Link>
       ))}
     </nav>

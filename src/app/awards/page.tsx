@@ -1,7 +1,12 @@
+import { Flame, Goal, Handshake, Send, Star, type LucideIcon } from "lucide-react";
 import { getDb } from "@/db/client";
 import { listSeasons } from "@/server/calendar";
 import { requireUser } from "@/server/current-user";
 import { getPartnerships, getSeasonAwards } from "@/server/stats";
+
+const AWARD_ICON: Record<string, LucideIcon> = {
+  "Golden boot": Goal, "Top assister": Send, "Best partnership": Handshake, "Longest streak": Flame, "Player of the month": Star,
+};
 
 export default async function AwardsPage() {
   await requireUser();
@@ -38,16 +43,19 @@ export default async function AwardsPage() {
         <p>{season.name}. {awards.final ? "Final." : "Provisional until every gameweek is locked."}</p>
       </header>
       <ul className="awards">
-        {rows.map(([label, who, value]) => (
+        {rows.map(([label, who, value]) => {
+          const Icon = AWARD_ICON[label]!;
+          return (
           <li key={label} className="award">
-            <span className="award-title">{label}</span>
+            <span className="award-title"><Icon aria-hidden="true" />{label}</span>
             <span className="award-name">{who ?? "–"}</span>
             {value && <span className="award-value">{value}</span>}
           </li>
-        ))}
+          );
+        })}
       </ul>
       <section className="section">
-        <h2>Top partnerships</h2>
+        <h2><Handshake aria-hidden="true" />Top partnerships</h2>
         {pairs.length === 0 ? (
           <div className="empty"><p>No assisted goals yet.</p></div>
         ) : (

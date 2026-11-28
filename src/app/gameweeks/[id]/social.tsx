@@ -1,3 +1,4 @@
+import { Megaphone, Star, Trophy } from "lucide-react";
 import { recapHighlights, type GameweekRecap, gameweekRecapText, whatsappShareUrl } from "@/lib/share";
 import { formatKickoff } from "@/lib/time";
 import type { VoteView } from "@/server/social";
@@ -28,12 +29,12 @@ export function PlayerOfWeekVote({
   const choices = vote.candidates.filter((c) => c.playerId !== ownPlayerId);
   return (
     <section className="card" id="vote" aria-labelledby="vote-heading">
-      <h2 id="vote-heading">Player of the week</h2>
+      <h2 id="vote-heading"><Star aria-hidden="true" />Player of the week</h2>
       <Notices error={error && VOTE_NOTICES.has(error) ? error : undefined} saved={saved === "vote" ? saved : undefined} />
       {vote.phase === "closed" ? (
         vote.winners ? (
           <p className="vote-winner">
-            <span className="vote-crown" aria-hidden="true">🏆</span>
+            <span className="vote-crown" aria-hidden="true"><Trophy /></span>
             <strong>{vote.winners.names.join(" & ")}</strong>
             <span className="muted">{vote.winners.votes} of {vote.totalVotes} votes</span>
           </p>
@@ -70,7 +71,7 @@ export function GameweekRecapCard({ gameweekId, recap, url }: { gameweekId: stri
   const text = gameweekRecapText(recap, url);
   return (
     <section className="card" aria-labelledby="recap-heading">
-      <h2 id="recap-heading">Gameweek in review{recap.final ? "" : " (so far)"}</h2>
+      <h2 id="recap-heading"><Megaphone aria-hidden="true" />Gameweek in review{recap.final ? "" : " (so far)"}</h2>
       {highlights.length === 0 ? (
         <p className="muted">Nothing recorded yet. Highlights appear as goals and points come in.</p>
       ) : (

@@ -1,3 +1,4 @@
+import { Megaphone } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -171,7 +172,7 @@ export default async function TeamsPage({
 
       {can(user.role, "sortTeams") && anyoneSorted && (
         <section className="card">
-          <h2>Tell the group</h2>
+          <h2><Megaphone aria-hidden="true" />Tell the group</h2>
           <p className="muted">Copy this and paste it into the WhatsApp group, or open WhatsApp with it filled in.</p>
           <textarea readOnly rows={Math.min(14, announcement.split("\n").length + 1)} value={announcement} aria-label="Teams message" />
           <div className="row-actions">

@@ -1,7 +1,10 @@
 import Link from "next/link";
+import {
+  Armchair, ArrowLeftRight, Check, Clock, Crown, History, ListOrdered, Plus, Repeat, Sparkles, UserPlus, X, Zap, type LucideIcon,
+} from "lucide-react";
 import { getDb } from "@/db/client";
 import { FANTASY_BUDGET, PLAYERS_PER_SIDE, SQUAD } from "@/lib/constants";
-import { CHIPS } from "@/lib/domain";
+import { CHIPS, type Chip } from "@/lib/domain";
 import { CHIP_INFO } from "@/lib/fantasy";
 import { teamsLockAt } from "@/lib/gameweek";
 import { formatKickoff } from "@/lib/time";
@@ -15,6 +18,8 @@ import {
 } from "./actions";
 
 const money = (value: number) => `${value.toFixed(1)}M`;
+
+const CHIP_ICON: Record<Chip, LucideIcon> = { TRIPLE_CAPTAIN: Crown, BENCH_BOOST: Armchair, FREE_HIT: Zap };
 
 type MarketPlayer = Awaited<ReturnType<typeof listMarket>>[number];
 
@@ -62,7 +67,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
               </li>
             ))}
           </ul>
-          <button type="submit" className="sticky-submit">Create squad</button>
+          <button type="submit" className="sticky-submit"><Check aria-hidden="true" />Create squad</button>
         </form>
       </main>
     );
@@ -111,8 +116,8 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
         <div className="section-head">
           <h1>My squad</h1>
           <span className="row-links">
-            <Link href={`/fantasy/squads/${squad.id}`}>Past lineups</Link>
-            <Link href="/fantasy/leaderboard">Fantasy leaderboard</Link>
+            <Link href={`/fantasy/squads/${squad.id}`} className="button small ghost"><History aria-hidden="true" />Past lineups</Link>
+            <Link href="/fantasy/leaderboard" className="button small ghost"><ListOrdered aria-hidden="true" />Fantasy leaderboard</Link>
           </span>
         </div>
         <dl className="band-figures">
@@ -128,6 +133,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
       {open ? (
         <>
           <p className="deadline">
+            <Clock aria-hidden="true" />
             <span>Gameweek {open.number} deadline</span>
             <strong>{formatKickoff(teamsLockAt(open.kickoffAt))}</strong>
             <span>{open.playersPerSide}-a-side: start {Math.min(open.playersPerSide, lineup.length)}. Lineups, transfers and chips close then.</span>
@@ -135,7 +141,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
 
           {missing > 0 && (
             <form action={addPlayerAction} className="card">
-              <h2>Fill your squad</h2>
+              <h2><UserPlus aria-hidden="true" />Fill your squad</h2>
               <p className="muted">
                 Squads now have {SQUAD.SIZE} players. Add {missing} more; this doesn&rsquo;t use your transfer.
               </p>
@@ -147,14 +153,14 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
                   ))}
                 </select>
               </label>
-              <button type="submit">Add player</button>
+              <button type="submit"><Plus aria-hidden="true" />Add player</button>
             </form>
           )}
 
           <div className="split">
             <form action={setLineupAction} className="stack" aria-labelledby="lineup-head">
               <div className="section-head">
-                <h2 id="lineup-head">{freeHit ? "Free Hit lineup" : "Lineup"}</h2>
+                <h2 id="lineup-head">{freeHit ? <Zap aria-hidden="true" /> : null}{freeHit ? "Free Hit lineup" : "Lineup"}</h2>
                 <span className="meta">Tap C to pick your captain (scores {captainTimes}).</span>
               </div>
               <input type="hidden" name="gameweekId" value={open.id} />
@@ -166,12 +172,12 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
               </div>
               {bench.length > 0 && (
                 <div className="bench">
-                  <h3>Bench{chips.active === "BENCH_BOOST" ? " (boosted: they all score)" : ""}</h3>
+                  <h3><Armchair aria-hidden="true" />Bench{chips.active === "BENCH_BOOST" ? " (boosted: they all score)" : ""}</h3>
                   <div className="pitch-row">{bench.map((x) => card(x, true))}</div>
                 </div>
               )}
               <div className="lineup-save">
-                <button type="submit">Save lineup</button>
+                <button type="submit"><Check aria-hidden="true" />Save lineup</button>
               </div>
             </form>
 
@@ -185,7 +191,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
                 />
               ) : (
                 <form action={transferAction} className="card">
-                  <h2>Transfer</h2>
+                  <h2><ArrowLeftRight aria-hidden="true" />Transfer</h2>
                   {transferUsed ? (
                     <p className="muted">You&rsquo;ve used this gameweek&rsquo;s transfer.</p>
                   ) : (
@@ -203,7 +209,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
                           ))}
                         </select>
                       </label>
-                      <button type="submit" className="ghost">Make transfer</button>
+                      <button type="submit" className="ghost"><ArrowLeftRight aria-hidden="true" />Make transfer</button>
                     </>
                   )}
                 </form>
@@ -226,14 +232,16 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
 function ChipsCard({ gameweekId, chips }: { gameweekId: string; chips: ChipState }) {
   return (
     <section className="card" aria-labelledby="chips-head">
-      <h2 id="chips-head">Chips</h2>
+      <h2 id="chips-head"><Sparkles aria-hidden="true" />Chips</h2>
       <p className="muted">Each chip once a season, one per gameweek. You can cancel until the deadline.</p>
-      <ul className="plain">
+      <ul className="chip-list">
         {CHIPS.map((chip) => {
           const used = chips.used.find((u) => u.chip === chip);
           const activeHere = chips.active === chip;
+          const Icon = CHIP_ICON[chip];
           return (
-            <li key={chip}>
+            <li key={chip} className={activeHere ? "on" : used ? "used" : undefined}>
+              <span className="chip-icon"><Icon aria-hidden="true" /></span>
               <span className="row-main">
                 <span className="row-title">{CHIP_INFO[chip].name}</span>
                 <span className="meta">{CHIP_INFO[chip].description}</span>
@@ -241,7 +249,8 @@ function ChipsCard({ gameweekId, chips }: { gameweekId: string; chips: ChipState
               {activeHere ? (
                 <form action={cancelChipAction}>
                   <input type="hidden" name="gameweekId" value={gameweekId} />
-                  <span className="status live">On</span> <button type="submit" className="small ghost">Cancel</button>
+                  <span className="status live">On</span>
+                  <button type="submit" className="small ghost"><X aria-hidden="true" />Cancel</button>
                 </form>
               ) : used ? (
                 <span className="status done">Used GW{used.gameweekNumber}</span>
@@ -264,7 +273,7 @@ function ChipsCard({ gameweekId, chips }: { gameweekId: string; chips: ChipState
 function FreeHitSwap({ gameweekId, out, candidates }: { gameweekId: string; out: MarketPlayer[]; candidates: MarketPlayer[] }) {
   return (
     <form action={freeHitSwapAction} className="card">
-      <h2>Free Hit swaps</h2>
+      <h2><Zap aria-hidden="true" />Free Hit swaps</h2>
       <p className="muted">As many as you like, for this week only, within your squad&rsquo;s value. Your squad comes back next week.</p>
       <input type="hidden" name="gameweekId" value={gameweekId} />
       <label>Drop
@@ -277,7 +286,7 @@ function FreeHitSwap({ gameweekId, out, candidates }: { gameweekId: string; out:
           {candidates.map((p) => <option key={p.id} value={p.id}>{p.displayName} ({money(p.price)})</option>)}
         </select>
       </label>
-      <button type="submit" className="ghost">Swap</button>
+      <button type="submit" className="ghost"><Repeat aria-hidden="true" />Swap</button>
     </form>
   );
 }

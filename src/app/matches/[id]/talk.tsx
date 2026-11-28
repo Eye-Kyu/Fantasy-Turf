@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MessageCircle, Send } from "lucide-react";
 import { SOCIAL } from "@/lib/constants";
 import { REACTION_EMOJI } from "@/lib/social";
 import { formatKickoff } from "@/lib/time";
@@ -31,7 +32,7 @@ export function MatchTalk({
   const { comments, reactions } = social;
   return (
     <section className="card talk" id="talk" aria-labelledby="talk-heading">
-      <h2 id="talk-heading">Banter</h2>
+      <h2 id="talk-heading"><MessageCircle aria-hidden="true" />Banter</h2>
       <Notices error={error && TALK_NOTICES.has(error) ? error : undefined} saved={saved === "comment-removed" ? saved : undefined} />
 
       <div className="reactions" role="group" aria-label="Reactions">
@@ -59,9 +60,9 @@ export function MatchTalk({
           {comments.map((comment) => (
             <li key={comment.id}>
               <span className="row-main">
-                <span className="meta">
-                  {comment.authorPlayerId ? <Link href={`/players/${comment.authorPlayerId}`}>{comment.authorName}</Link> : comment.authorName}
-                  {" · "}{formatKickoff(comment.createdAt)}
+                <span className="meta comment-meta">
+                  {comment.authorPlayerId ? <Link href={`/players/${comment.authorPlayerId}`}>{comment.authorName}</Link> : <span>{comment.authorName}</span>}
+                  <time dateTime={comment.createdAt.toISOString()}>{formatKickoff(comment.createdAt)}</time>
                 </span>
                 <span className="comment-body">{comment.body}</span>
               </span>
@@ -82,7 +83,7 @@ export function MatchTalk({
         <label>Add a comment
           <textarea name="body" required maxLength={SOCIAL.COMMENT_MAX_LENGTH} rows={2} placeholder="Who was the real man of the match?" />
         </label>
-        <button type="submit">Post</button>
+        <button type="submit"><Send aria-hidden="true" />Post</button>
       </form>
     </section>
   );

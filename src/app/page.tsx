@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalendarDays, ChevronRight, Clock, ListOrdered, Lock, LogIn, Shirt as ShirtIcon, UserPlus, UserRound } from "lucide-react";
 import { getDb } from "@/db/client";
 import { teamsLockAt } from "@/lib/gameweek";
 import { formatKickoff } from "@/lib/time";
@@ -30,8 +31,8 @@ export default async function HomePage() {
             <h1>Turf Gong</h1>
             <p>Weekly street football in Nairobi, with fantasy squads on top.</p>
             <div className="band-actions">
-              <Link href="/register" className="button">Join the league</Link>
-              <Link href="/login" className="button ghost">Sign in</Link>
+              <Link href="/register" className="button"><UserPlus aria-hidden="true" />Join the league</Link>
+              <Link href="/login" className="button ghost"><LogIn aria-hidden="true" />Sign in</Link>
             </div>
           </div>
           <CoverPitch />
@@ -49,26 +50,29 @@ export default async function HomePage() {
     <main className="home">
       <section className="cover">
         <div className="cover-copy">
-          {season && <p className="cover-issue">{season.name}</p>}
+          {season && <p className="cover-issue"><CalendarDays aria-hidden="true" />{season.name}</p>}
           <h1>Turf Gong</h1>
           <p>Weekly street football in Nairobi, with fantasy squads on top.</p>
           <div className="band-actions">
-            <Link href="/fantasy" className="button">Pick your team</Link>
-            {user.playerId && <Link href={`/players/${user.playerId}`} className="button ghost">Go to your profile</Link>}
+            <Link href="/fantasy" className="button"><ShirtIcon aria-hidden="true" />Pick your team</Link>
+            {user.playerId && <Link href={`/players/${user.playerId}`} className="button ghost"><UserRound aria-hidden="true" />Go to your profile</Link>}
           </div>
         </div>
         {next ? (
-          <Link href={`/gameweeks/${next.id}`} className="ticket ticket-cover">
-            <span className="ticket-stub">
-              <span className="ticket-label">Gameweek</span>
-              <span className="ticket-number">{next.number}</span>
-            </span>
-            <span className="ticket-body">
-              <span className="ticket-label">Next kickoff</span>
-              <strong>{formatKickoff(next.kickoffAt)}</strong>
-              <span className="ticket-label">Teams lock</span>
-              <span>{formatKickoff(teamsLockAt(next.kickoffAt))}</span>
-            </span>
+          // The next match is the screen's one raised card: the gameweek set as a figure.
+          <Link href={`/gameweeks/${next.id}`} className="next-match">
+            <span className="next-match-gw"><span>Gameweek</span><strong>{next.number}</strong></span>
+            <dl>
+              <div>
+                <dt><Clock aria-hidden="true" /></dt>
+                <dd><small>Next kickoff</small>{formatKickoff(next.kickoffAt)}</dd>
+              </div>
+              <div>
+                <dt><Lock aria-hidden="true" /></dt>
+                <dd><small>Teams lock</small>{formatKickoff(teamsLockAt(next.kickoffAt))}</dd>
+              </div>
+            </dl>
+            <span className="next-match-go">RSVP and teams<ChevronRight aria-hidden="true" /></span>
           </Link>
         ) : (
           <CoverPitch />
@@ -77,7 +81,7 @@ export default async function HomePage() {
 
       <section className="section" aria-labelledby="table-head">
         <div className="section-head">
-          <h2 id="table-head">Top of the table</h2>
+          <h2 id="table-head"><ListOrdered aria-hidden="true" />Top of the table</h2>
           <Link href="/leaderboard">Full leaderboard</Link>
         </div>
         {table.length === 0 ? (

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ClipboardList, Goal, Hand, Image as ImageIcon, ListChecks, Send, Share2, Shield, Timer } from "lucide-react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -18,6 +19,8 @@ import {
 import { MatchTalk, TALK_NOTICES } from "./talk";
 
 const LABEL = { GOAL: "Goal", ASSIST: "Assist", SAVE: "Save", KEY_TACKLE: "Key tackle" } as const;
+/** One icon per kind of event, so the timeline reads at a glance. */
+const EVENT_ICON = { GOAL: Goal, ASSIST: Send, SAVE: Hand, KEY_TACKLE: Shield } as const;
 
 function Post({ action, fields, label, ghost = true }: {
   action: (formData: FormData) => Promise<void>;
@@ -99,12 +102,12 @@ export default async function MatchPage({
       <Scoreboard teams={teams} score={score} />
 
       <div className="row-actions">
-        <a href={whatsappShareUrl(shareText)} target="_blank" rel="noopener noreferrer" className="button ghost">Share result on WhatsApp</a>
-        <a href={`/api/matches/${id}/card`} target="_blank" rel="noopener noreferrer" className="button ghost">Result card (image)</a>
+        <a href={whatsappShareUrl(shareText)} target="_blank" rel="noopener noreferrer" className="button ghost"><Share2 aria-hidden="true" />Share result on WhatsApp</a>
+        <a href={`/api/matches/${id}/card`} target="_blank" rel="noopener noreferrer" className="button ghost"><ImageIcon aria-hidden="true" />Result card (image)</a>
       </div>
 
       <section className="card">
-        <h2>Live scoring</h2>
+        <h2><Timer aria-hidden="true" />Live scoring</h2>
         <p className="muted">
           {!open ? "Opens when teams lock, 3 hours before kick-off." : match.liveScorerId ? (isScorer ? "You are the live scorer." : "Someone is scoring this match.") : "Nobody is scoring yet."}
           {playing && " You play in this match, so you can't score or reconcile it."}
@@ -117,13 +120,15 @@ export default async function MatchPage({
       </section>
 
       <section className="card">
-        <h2>Events</h2>
+        <h2><Goal aria-hidden="true" />Events</h2>
         {events.length === 0 && <p className="muted">Nothing recorded yet.</p>}
-        <ul className="plain">
+        <ul className="plain timeline">
           {events.map((event) => {
             const sameTeam = teams.find((team) => team.id === event.teamId)?.players ?? [];
+            const Icon = EVENT_ICON[event.type];
             return (
               <li key={event.clientId} className={event.voided ? "voided" : ""}>
+                <span className={`event-icon${event.type === "GOAL" ? " goal" : ""}`}><Icon aria-hidden="true" /></span>
                 <span className="row-main">
                   <span className="row-title">{LABEL[event.type]}, {playerName.get(event.playerId)}</span>
                   <span className="meta">
@@ -153,7 +158,7 @@ export default async function MatchPage({
 
       {canReview && (
         <section className="card">
-          <h2>Reconciliation</h2>
+          <h2><ListChecks aria-hidden="true" />Reconciliation</h2>
           <p className="muted">
             Check the log above, fix anything wrong, then confirm. Changing events after confirming asks for another review.
             Mark who turned up on the <Link href={`/gameweeks/${gameweek.id}`}>gameweek page</Link> first, so team bonuses reach everyone who played.
@@ -180,7 +185,7 @@ export default async function MatchPage({
 
       {isOrganizer && audit.length > 0 && (
         <section className="card">
-          <h2>Audit log</h2>
+          <h2><ClipboardList aria-hidden="true" />Audit log</h2>
           <ul className="plain">
             {audit.map((row) => (
               <li key={row.id}>

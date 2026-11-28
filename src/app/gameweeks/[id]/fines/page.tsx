@@ -1,3 +1,4 @@
+import { Gavel } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -49,7 +50,7 @@ export default async function GameweekFinesPage({
       <FineList fines={fines} voidAction={canIssue ? voidFineAction : undefined} />
       {canIssue && (
         <form action={issueFineAction} className="card">
-          <h2>Issue a fine</h2>
+          <h2><Gavel aria-hidden="true" />Issue a fine</h2>
           <input type="hidden" name="gameweekId" value={id} />
           <label>Player
             <select name="playerId" required defaultValue="">

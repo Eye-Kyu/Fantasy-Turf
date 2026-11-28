@@ -1,3 +1,4 @@
+import { CalendarDays, Camera, Gavel, Handshake, Sparkles, UserPen } from "lucide-react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -62,7 +63,7 @@ export default async function PlayerProfilePage({
       <section className="card">
         {season && (
           <>
-            <h2>{season.name}</h2>
+            <h2><CalendarDays aria-hidden="true" />{season.name}</h2>
             <dl className="stats" aria-label={`${season.name} stats`}>
               <div><dt>Points</dt><dd>{seasonStats?.total ?? 0}</dd></div>
               <div><dt>Goals</dt><dd>{seasonStats?.goals ?? 0}</dd></div>
@@ -83,7 +84,7 @@ export default async function PlayerProfilePage({
 
       {partnerships.length > 0 && (
         <section className="section">
-          <h2>Best partnerships</h2>
+          <h2><Handshake aria-hidden="true" />Best partnerships</h2>
           <ul className="plain card">
             {partnerships.map((p) => (
               <li key={`${p.assisterId}-${p.scorerId}`}>
@@ -97,14 +98,14 @@ export default async function PlayerProfilePage({
 
       {playerFines.length > 0 && (
         <section className="section">
-          <h2>Fines</h2>
+          <h2><Gavel aria-hidden="true" />Fines</h2>
           <FineList fines={playerFines} />
         </section>
       )}
 
       {isOwner && (
         <section className="card">
-          <h2>Your picture</h2>
+          <h2><Camera aria-hidden="true" />Your picture</h2>
           <form action={uploadPictureAction.bind(null, profile.id)} className="stack">
             <label>Choose a photo (JPG, PNG or WebP, up to 2 MB)<input type="file" name="picture" accept="image/jpeg,image/png,image/webp" required /></label>
             <button type="submit">Upload picture</button>
@@ -114,7 +115,7 @@ export default async function PlayerProfilePage({
               <button type="submit" className="small ghost">Remove picture</button>
             </form>
           )}
-          <h2>Edit your profile</h2>
+          <h2><UserPen aria-hidden="true" />Edit your profile</h2>
           <form action={updateProfileAction.bind(null, profile.id)} className="stack">
             <label>Name<input type="text" name="displayName" defaultValue={profile.displayName} minLength={2} maxLength={40} required /></label>
             <label>About you<textarea name="bio" rows={3} maxLength={300} defaultValue={profile.bio ?? ""} /></label>
@@ -125,7 +126,7 @@ export default async function PlayerProfilePage({
 
       {canSetTraits && (
         <section className="card">
-          <h2>Traits (super admin)</h2>
+          <h2><Sparkles aria-hidden="true" />Traits (super admin)</h2>
           {allTraits.length === 0 ? (
             <p className="muted">No traits exist yet. Add some under Traits.</p>
           ) : (
