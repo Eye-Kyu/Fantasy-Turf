@@ -9,6 +9,9 @@ import { unreadCount } from "@/server/notifications";
 import { logoutAction } from "./auth-actions";
 import { NavTabs, type NavItem } from "./nav-tabs";
 import { SignOutButton } from "./sign-out";
+import { PendingForms } from "./pending-forms";
+import { OfflineBanner } from "./app-shell";
+import { Suspense } from "react";
 import "./globals.css";
 
 export const metadata = {
@@ -90,7 +93,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             </div>
           </nav>
         </header>
+        <OfflineBanner />
         {children}
+        <Suspense fallback={null}><PendingForms /></Suspense>
       </body>
     </html>
   );

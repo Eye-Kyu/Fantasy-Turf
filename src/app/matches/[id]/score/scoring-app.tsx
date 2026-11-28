@@ -140,6 +140,8 @@ export function ScoringApp({
 
   const add = (type: EventType, teamId: string, playerId: string, relatedClientId: string | null = null): EventView => {
     const op: ScoringOp = { kind: "add", clientId: newClientId(), type, teamId, playerId, relatedClientId, occurredAt: new Date().toISOString() };
+    // A buzz confirms the tap without looking down: a longer one for a goal.
+    navigator.vibrate?.(type === "GOAL" ? [40, 40, 40] : 25);
     setQueue((q) => [...q, op]);
     return { ...op, voided: false };
   };
@@ -164,14 +166,19 @@ export function ScoringApp({
   };
 
   const teamOf = (teamId: string) => teams.find((t) => t.id === teamId);
+  // The last few players involved, newest first: one tap to pick the usual suspects again.
+  const recent = [...events].reverse().filter((e) => !e.voided).map((e) => ({ teamId: e.teamId, playerId: e.playerId }))
+    .filter((p, i, all) => all.findIndex((q) => q.playerId === p.playerId) === i).slice(0, 3);
+  const totalGoals = Object.values(score).reduce<number>((sum, n) => sum + (n ?? 0), 0);
 
   return (
     <main className="scoring">
       <Link href={`/matches/${matchId}`} className="crumb">Match {matchNumber}</Link>
 
-      <Scoreboard teams={teams} score={score} />
+      {/* Keyed on the goal count, so a new goal re-mounts the score and it bumps. */}
+      <div key={totalGoals} className={totalGoals > 0 ? "score-bump" : undefined}><Scoreboard teams={teams} score={score} /></div>
 
-      <div className={`sync ${online ? "" : "offline"}`} role="status">
+      <div className={`sync ${online ? "" : "offline"}${queue.length > 0 ? " waiting" : ""}`} role="status">
         {online ? "Online" : "Offline: events are saved on this phone"},{" "}
         {queue.length === 0 ? "all synced" : `${queue.length} waiting to sync`}
         {online && queue.length > 0 && (
@@ -198,6 +205,19 @@ export function ScoringApp({
                 </button>
               ))}
             <button type="button" className="ghost" onClick={() => setAssistFor(null)}>No assist</button>
+          </div>
+        </div>
+      )}
+
+      {recent.length > 0 && !assistFor && (
+        <div className="recent-players">
+          <span className="meta">Recent</span>
+          <div className="chips">
+            {recent.map((p) => (
+              <button key={p.playerId} type="button" className={selected?.playerId === p.playerId ? "" : "ghost"} onClick={() => setSelected(p)}>
+                {nameOf.get(p.playerId)}
+              </button>
+            ))}
           </div>
         </div>
       )}

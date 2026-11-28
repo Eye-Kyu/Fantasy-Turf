@@ -98,6 +98,11 @@ export default async function TeamsPage({
         </form>
       )}
 
+      {!canEdit && (
+        <p className="notice info">
+          {locked ? "Teams are locked: nobody is moved from here on." : "Organizers sort the teams until the lock. Say Going on the gameweek page to be picked."}
+        </p>
+      )}
       {matches.length === 0 && <div className="empty"><p>No matches set up yet.</p></div>}
 
       {matches.map((match, matchIndex) => {

@@ -15,6 +15,8 @@ import { getFantasyLeaderboard, getSquadScores } from "@/server/fantasy-points";
 import { getPriceMoves, getRecentForm } from "@/server/form";
 import { FormBars, Notices } from "../components";
 import { LineupEditor } from "./lineup-editor";
+import { LiveRefresh } from "../live-refresh";
+import { CountUp } from "../count-up";
 import {
   addPlayerAction, cancelChipAction, createSquadAction, freeHitSwapAction, playChipAction, setLineupAction, transferAction,
 } from "./actions";
@@ -88,6 +90,8 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
   const myIndex = standings.findIndex((s) => s.squadId === squad.id);
   const standing = myIndex >= 0 ? { rank: myIndex + 1, previousRank: standings[myIndex]!.previousRank, of: standings.length } : undefined;
   const latest = scores.filter((s) => s.final).at(-1);
+  // A gameweek under way (kicked off, not locked yet): its points so far, refreshed live.
+  const live = scores.find((s) => !s.final && s.kickoffAt.getTime() <= Date.now());
   const byId = new Map(market.map((p) => [p.id, p]));
   const missing = SQUAD.SIZE - squad.players.length;
 
@@ -111,14 +115,18 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
           </span>
         </div>
         <dl className="band-figures">
+          {live && (
+            <div className="live-figure"><dt><span className="status live pulse">Live</span> {live.gameweekName} so far</dt><dd className="lead"><CountUp value={live.total} /></dd></div>
+          )}
           {latest && (
-            <div><dt>{latest.gameweekName} points</dt><dd className="lead">{latest.total}</dd></div>
+            <div><dt>{latest.gameweekName} points</dt><dd className="lead"><CountUp value={latest.total} /></dd></div>
           )}
           <div><dt>Squad value</dt><dd>{money(value)}</dd></div>
           <div><dt>In the bank</dt><dd>{money(squad.bank)}</dd></div>
         </dl>
       </section>
       <Notices error={error} saved={saved} />
+      {live && <LiveRefresh seconds={30} />}
 
       {open ? (
         <>
@@ -239,7 +247,8 @@ function ChipsCard({ gameweekId, chips }: { gameweekId: string; chips: ChipState
                 <form action={playChipAction}>
                   <input type="hidden" name="gameweekId" value={gameweekId} />
                   <input type="hidden" name="chip" value={chip} />
-                  <button type="submit" className="small" disabled={chips.active !== null}>Play</button>
+                  <button type="submit" className="small" disabled={chips.active !== null} aria-describedby={chips.active ? `chip-why-${chip}` : undefined}>Play</button>
+                  {chips.active && <span id={`chip-why-${chip}`} className="meta">One chip a week: cancel {CHIP_INFO[chips.active].name} first</span>}
                 </form>
               )}
             </li>

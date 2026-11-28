@@ -706,7 +706,7 @@ details.rename form { margin-top: var(--space-xs); }
 
 .bell { position: relative; }
 .bell-count {
-  position: absolute; top: 0; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--radius-pill);
+  position: absolute; top: 0; right: 2px; min-width: 18px; height: 18px; padding: 0 var(--space-2xs); border-radius: var(--radius-pill);
   display: grid; place-items: center; background: var(--color-live); color: var(--color-live-ink);
   font-size: var(--text-xs); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
 }
@@ -738,7 +738,7 @@ button.shirt-tap {
   transition: background-color var(--dur-micro) var(--ease-out), scale var(--dur-short) var(--ease-out);
 }
 button.shirt-tap::before { inset: -6px; }
-button.shirt-tap:hover { background: oklch(100% 0 0 / 0.12); }
+button.shirt-tap:hover { background: var(--color-hover-wash); }
 button.shirt-tap:active { translate: none; scale: 0.94; }
 button.shirt-tap:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .shirt-card.picked button.shirt-tap { background: var(--color-gold-soft); box-shadow: 0 0 0 3px var(--color-gold); scale: 1.08; }
@@ -798,3 +798,70 @@ details.explain > a { font-size: var(--text-sm); }
 .form-loss { fill: var(--color-loss); }
 .rank-move { margin-left: var(--space-2xs); font-size: var(--text-xs); }
 .page-head h1 .lucide { vertical-align: -0.1em; }
+
+/* ---------- Micro-animations: transform and opacity only; base.css stills them under reduced motion ---------- */
+
+@keyframes pop { 0% { scale: 0.6; opacity: 0; } 60% { scale: 1.15; opacity: 1; } 100% { scale: 1; } }
+@keyframes bump { 0% { scale: 1; } 35% { scale: 1.12; } 100% { scale: 1; } }
+@keyframes rise { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 var(--color-live-ring); } 100% { box-shadow: 0 0 0 10px var(--color-live-ring-gone); } }
+@keyframes glow { 0% { box-shadow: inset 0 0 0 3px var(--chip), 0 0 0 0 var(--chip); } 50% { box-shadow: inset 0 0 0 3px var(--chip), 0 0 24px 2px var(--chip); } 100% { box-shadow: inset 0 0 0 3px var(--chip), 0 0 0 0 var(--chip); } }
+@keyframes spin { to { rotate: 1turn; } }
+@keyframes toast { 0% { opacity: 0; translate: 0 16px; } 8%, 85% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 16px; visibility: hidden; } }
+
+/* Live: a red pill with a slow ring, so a match in progress is seen from across the room. */
+.status.live.pulse { animation: pulse-ring 1.6s var(--ease-out) infinite; }
+/* The armband pops on when chosen; a played chip glows once in its colour. */
+.cap-toggle input:checked + span, .cap-badge { animation: pop var(--dur-long) var(--ease-out); }
+.chip-list li.on { animation: glow 1.4s var(--ease-in-out) 1; }
+/* Reactions pop when they become yours. */
+button.reaction.mine { animation: pop var(--dur-short) var(--ease-out); }
+button.reaction:active { scale: 0.92; }
+/* Rank arrows and medals arrive with the table. */
+.rank-move { display: inline-block; animation: rise var(--dur-long) var(--ease-out) both; animation-delay: 200ms; }
+/* The phone tab bar: the chosen section's icon pops. */
+.tabs-sections .tab[aria-current="page"] .lucide { animation: pop var(--dur-short) var(--ease-out); }
+/* The scoring screen: a new goal bumps the score; an undone event fades as it is struck. */
+.score-bump .goals { animation: bump var(--dur-long) var(--ease-out); }
+.scoring li.voided { animation: rise var(--dur-short) var(--ease-out) reverse both; opacity: 0.55; }
+.sync.waiting { animation: bump 1.2s var(--ease-in-out) infinite; }
+/* A won bet pops in. */
+.meta.gain { display: inline-block; animation: pop var(--dur-long) var(--ease-out); }
+
+/* A submitted form: the pressed button spins and the form ignores more presses until the next page. */
+form[aria-busy="true"] button { cursor: progress; }
+button[data-pending="true"] { pointer-events: none; }
+button[data-pending="true"] .lucide { display: none; }
+button[data-pending="true"]::after {
+  content: ""; width: 1em; height: 1em; border-radius: 50%; flex-shrink: 0;
+  border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite;
+}
+
+/* Confirmations arrive as a toast above the tab bar and leave by themselves; errors stay put. */
+.notice.ok {
+  position: fixed; z-index: var(--z-toast); left: 50%; bottom: calc(var(--space-lg) + env(safe-area-inset-bottom)); translate: -50% 0;
+  width: max-content; max-width: min(90vw, 32rem); box-shadow: var(--shadow-float);
+  animation: toast 5s var(--ease-out) both;
+}
+@media (max-width: 40rem) { .notice.ok { bottom: calc(var(--nav-bar-h) + var(--space-sm) + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) {
+  /* Without motion the confirmation stays where it was written, in the page. */
+  .notice.ok { position: static; translate: none; width: auto; max-width: none; box-shadow: none; animation: none; }
+  button[data-pending="true"]::after { animation: none; border-right-color: currentColor; opacity: 0.5; }
+}
+
+/* ---------- Loading, offline, info notes, long lists on wide screens ---------- */
+
+.skeleton { border-radius: var(--radius-card); background: var(--color-paper-2); animation: skeleton 1.4s var(--ease-in-out) infinite alternate; }
+.skeleton-head { height: 2.5rem; width: min(60%, 20rem); }
+.skeleton-band { height: 9rem; }
+.skeleton-row { height: 4rem; }
+@keyframes skeleton { from { opacity: 0.55; } to { opacity: 1; } }
+.offline-banner {
+  display: flex; align-items: center; justify-content: center; gap: var(--space-xs); margin: 0; padding: var(--space-xs) var(--gutter);
+  background: var(--color-warn); color: var(--color-warn-ink); font-weight: 700; font-size: var(--text-sm); text-align: center;
+}
+.notice.info { font-weight: 500; }
+.chip-list form { flex-wrap: wrap; }
+/* A single list does not need the full app width: names and numbers stay close. */
+main > ul.plain.card, main > ol.plain.card { max-width: 52rem; }

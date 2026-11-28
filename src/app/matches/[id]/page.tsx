@@ -18,6 +18,7 @@ import {
   addMissedEventAction, changePlayerAction, claimScoringAction, lockGameweekAction, motmAction, reconcileAction, releaseScoringAction, voidEventAction,
 } from "./actions";
 import { MatchTalk, TALK_NOTICES } from "./talk";
+import { LiveRefresh } from "../../live-refresh";
 
 const LABEL = { GOAL: "Goal", ASSIST: "Assist", SAVE: "Save", KEY_TACKLE: "Key tackle" } as const;
 const AUDIT_VERB = { CREATE: "Recorded", VOID: "Voided", EDIT: "Changed", OVERRIDE: "Overrode" } as const;
@@ -75,6 +76,8 @@ export default async function MatchPage({
   const canClaim = open && !playing && !isScorer && !gameweek.lockedAt && (!match.liveScorerId || isOrganizer);
   const canReview = open && !playing && isOrganizer;
   const locked = gameweek.lockedAt !== null;
+  // From kick-off until the match is reconciled, the page follows the score by itself.
+  const isLive = !locked && !match.reconciledAt && Date.now() >= gameweek.kickoffAt.getTime();
 
   const score = tallyScore(events, teams.map((team) => team.id));
   const playerName = new Map(teams.flatMap((team) => team.players.map((p) => [p.playerId, p.displayName] as const)));
@@ -108,11 +111,12 @@ export default async function MatchPage({
         <h1>Match {match.number}, Gameweek {gameweek.number}</h1>
         <p>
           Kick-off {formatKickoff(gameweek.kickoffAt)}
-          {locked ? <span className="status done">Gameweek locked</span> : match.reconciledAt ? <span className="status">Reconciled</span> : null}
+          {locked ? <span className="status done">Gameweek locked</span> : match.reconciledAt ? <span className="status ok">Reconciled</span> : isLive ? <span className="status live pulse">Live</span> : null}
         </p>
       </header>
       <Notices error={error && !TALK_NOTICES.has(error) ? error : undefined} saved={saved && !TALK_NOTICES.has(saved) ? saved : undefined} />
 
+      {isLive && <LiveRefresh />}
       <Scoreboard teams={teams} score={score} scorers={scorers} />
 
       <div className="row-actions">

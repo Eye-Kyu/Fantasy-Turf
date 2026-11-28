@@ -26,7 +26,7 @@ export default async function GameweekPointsPage({ params }: { params: Promise<{
       </header>
       <GameweekNav gameweekId={id} current="/points" />
       {rows.length === 0 ? <div className="empty"><p>No points yet.</p></div> : <PointsTable rows={rows} />}
-      <p className="muted">Goal 2, assist 1, +1 to everyone on a team that led by 2 at any point. Fines are deducted.</p>
+      <p className="muted">Goal 2, assist 1, save or key tackle 1. +1 to everyone on a team that led by 2 at any point, +2 to everyone on a team that conceded 2 or fewer, +5 for man of the match. Fines and late drop-outs are deducted. Tap a name to see the sum.</p>
     </main>
   );
 }

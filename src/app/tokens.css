@@ -45,7 +45,9 @@
 
   /* Points and time: gains lime, deductions coral; live is red, closing soon is amber. */
   --color-gain: oklch(88% 0.170 128); --color-loss: oklch(76% 0.140 25); --color-loss-soft: oklch(76% 0.140 25 / 0.16);
-  --color-live: oklch(64% 0.210 27); --color-live-ink: oklch(99% 0.005 90);
+  --color-live: oklch(54% 0.200 27); --color-live-ink: oklch(99% 0.005 90);
+  --color-live-ring: oklch(54% 0.200 27 / 0.6); --color-live-ring-gone: oklch(54% 0.200 27 / 0);
+  --color-hover-wash: oklch(100% 0 0 / 0.12);
   --color-warn: oklch(83% 0.140 72); --color-warn-ink: oklch(30% 0.070 60);
 
   /* Kits: the two game-day sides wear bibs, white and sky, the same on every screen. */

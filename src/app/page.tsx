@@ -9,6 +9,8 @@ import { getCurrentUser } from "@/server/current-user";
 import { getSeasonTotals } from "@/server/points";
 import { Notices, Shirt } from "./components";
 import { rsvpAction } from "./gameweeks/actions";
+import { CountUp } from "./count-up";
+import { InstallButton } from "./app-shell";
 
 /** The programme cover's pitch: the 1-2-1 diamond a four-a-side squad lines up in. */
 function CoverPitch() {
@@ -67,8 +69,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           {mine ? (
             <p className="standing">
               <Trophy aria-hidden="true" />
-              Your squad: <strong>{mine.total} pts</strong>, {ordinal(myIndex + 1)} of {standings.length}
-              {mine.lastGameweek !== null && <> ({mine.lastGameweek} last gameweek)</>}
+              <span>Your squad: <strong><CountUp value={mine.total} /> pts</strong>, {ordinal(myIndex + 1)} of {standings.length}
+              {mine.lastGameweek !== null && <> ({mine.lastGameweek} last gameweek)</>}</span>
             </p>
           ) : (
             <p>Weekly street football in Nairobi, with fantasy squads on top.</p>
@@ -76,6 +78,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <div className="band-actions">
             <Link href="/fantasy" className="button"><ShirtIcon aria-hidden="true" />Pick your team</Link>
             {user.playerId && <Link href={`/players/${user.playerId}`} className="button ghost"><UserRound aria-hidden="true" />Go to your profile</Link>}
+            <InstallButton />
           </div>
         </div>
         {next ? (

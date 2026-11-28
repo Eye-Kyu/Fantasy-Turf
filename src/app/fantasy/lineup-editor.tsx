@@ -113,7 +113,7 @@ export function LineupEditor({ action, gameweekId, starters: initialStarters, be
         <span className="meta"><ArrowLeftRight aria-hidden="true" /> Tap two players to swap them. C is your captain (scores {captainTimes}).</span>
       </div>
       <input type="hidden" name="gameweekId" value={gameweekId} />
-      <div className="pitch">
+      <div className="pitch" aria-label="Pitch: tap players to swap them">
         <span className="pitch-lines" aria-hidden="true" />
         {formation(starters).map((row, i) => (
           <div key={i} className="pitch-row">{row.map((p) => card(p, "starter", false))}</div>
@@ -125,6 +125,10 @@ export function LineupEditor({ action, gameweekId, starters: initialStarters, be
           <div className="pitch-row">{bench.map((p, i) => card(p, `bench${i + 1}`, true))}</div>
         </div>
       )}
+      <p className="visually-hidden">
+        Starting: {starters.map((p) => `${p.displayName}${p.id === captainId ? " (captain)" : ""}`).join(", ")}.
+        {bench.length > 0 && ` Bench, in order: ${bench.map((p) => p.displayName).join(", ")}.`}
+      </p>
       <p className="visually-hidden" role="status" aria-live="polite">{announce}</p>
       <div className="lineup-save">
         <button type="submit" disabled={!dirty}><Check aria-hidden="true" />{dirty ? "Save lineup" : "Lineup saved"}</button>
