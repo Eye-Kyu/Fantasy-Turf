@@ -33,8 +33,8 @@ minimal: several rules were scoped out for now and are listed under **Deferred**
 | Role | Can do |
 | --- | --- |
 | `SUPER_ADMIN` | Everything an organizer can, plus: **set player traits** (only this role may), manage users and roles |
-| `ORGANIZER` | Sort players into game-day teams (until the lock), confirm attendance, issue and void fines, reconcile matches |
-| `MANAGER` | Own a fantasy squad, RSVP, view profiles, place bets (later) |
+| `ORGANIZER` | Sort players into game-day teams (until the lock), confirm attendance, issue and void fines, adjust season points, reconcile matches, remove anyone's match comment |
+| `MANAGER` | Own a fantasy squad, RSVP, view profiles, place bets, comment and react on matches, vote for player of the week |
 
 Enforce permissions at the API boundary, never in the UI alone. The rules live in one
 place, `src/lib/auth/permissions.ts` (`can(role, action)`), and every service function
@@ -212,6 +212,25 @@ a "teams are set" message on the teams page, a result summary and a PNG result c
 each match page (`src/lib/share.ts`). Automatic RSVP polls are not built. In-app
 notifications are secondary.
 
+## Social features
+
+Social only: none of these change points, ratings or bets (`src/server/social.ts`, rules in
+`src/lib/social.ts`, limits in `SOCIAL` in constants).
+
+- **Banter** on every match page: reactions (fire, goat, clap, laugh, shock; tap to toggle,
+  one of each per person) and comments up to 280 characters. Authors remove their own,
+  organizers anyone's (`moderateComments`); removal is soft.
+- **Player of the week**: anyone signed in votes for one player who played that gameweek
+  (not themselves), from kick-off until 48 hours later, and may change their vote while it is
+  open. The running count is hidden until it closes; ties are shared.
+- **Gameweek in review** on the gameweek page once it has kicked off (`src/server/recap.ts`):
+  results, player of the week, top scorer, top assists, most points, best fantasy squad (once
+  locked) and fines, as a WhatsApp message (`gameweekRecapText` in `src/lib/share.ts`) and a
+  PNG at `/api/gameweeks/[id]/card`.
+- **Revealed squads**: any manager's lineup for a gameweek whose deadline has passed, from the
+  fantasy leaderboard (`/fantasy/squads/[id]`); the open gameweek stays private.
+- **Masthead**: signed in, the top bar shows the player's own name and picture.
+
 ## Player profiles and awards
 
 Profile pictures are stored in the database (`player_pictures`, bytea), not on disk: each
@@ -251,6 +270,9 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `fantasy_lineups`, `fantasy_lineup_players` | Per-gameweek snapshot frozen at the lock: starter/bench slot, bench order, captain, cached points |
 | `transfers` | Transfer history; unique per squad per gameweek enforces the 1-transfer limit |
 | `bets` | Points-based bets and resolution |
+| `point_adjustments` | Manual season leaderboard points (bonus or penalty) with a reason; voided, never deleted |
+| `match_comments`, `match_reactions` | Banter on a match: short comments (soft-removed) and one reaction of each kind per person |
+| `player_of_week_votes` | One player of the week vote per user per gameweek |
 
 ## Tech stack (local-first)
 
@@ -343,3 +365,4 @@ in `.env` at it. Never edit an applied migration; change the schema and run
    (done, minus automatic WhatsApp sending: `src/server/stats.ts` computes partnerships (assist→goal pairs) and season awards on demand (golden boot, top assister, best partnership, longest streak, player of the month = latest month), shown at `/awards` and on profiles. Streak counting is `players.currentStreak` (updated at lock) and `longestStreak` over played gameweeks. Sharing needs no integration: a match page has a wa.me link with a text summary (`src/lib/share.ts`) and a PNG result card at `/api/matches/[id]/card` (next/og; no emoji, they make it fetch a font from the internet). Automatic RSVP polls and "teams are set" messages wait on the WhatsApp decision)
 10. Betting (done)
 11. Follow-ups (done): man of the match (+5), late drop-out (-7), post-lock corrections (`src/server/corrections.ts` re-rates the gameweek and settles bets again after an override, fine, attendance or man of the match change on a locked gameweek), profile pictures, organizer password resets, "teams are set" message
+12. Social (done): banter on matches, player of the week vote, gameweek recap card, revealed squads, season point adjustments (`/admin/adjustments`), name and picture in the masthead

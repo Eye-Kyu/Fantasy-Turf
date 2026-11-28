@@ -6,3 +6,11 @@
 export const EVENT_TYPES = ["GOAL", "ASSIST", "SAVE", "KEY_TACKLE"] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];
+
+/**
+ * Reactions anyone can leave on a match, one of each per person. The `match_reaction`
+ * enum is built from this list; the emoji drawn for each is in src/lib/social.ts.
+ */
+export const REACTIONS = ["FIRE", "GOAT", "CLAP", "LAUGH", "SHOCK"] as const;
+
+export type Reaction = (typeof REACTIONS)[number];

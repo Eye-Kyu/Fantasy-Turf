@@ -56,6 +56,12 @@ export const MAX_FINE_POINTS = 20;
 /** Largest manual season adjustment, either way, per player in one go (see src/server/adjustments.ts). */
 export const MAX_ADJUSTMENT_POINTS = 100;
 
+/**
+ * Social features (src/lib/social.ts). The player of the week vote opens at kick-off and
+ * stays open this long; it is for bragging rights only and changes no points.
+ */
+export const SOCIAL = { COMMENT_MAX_LENGTH: 280, VOTE_WINDOW_HOURS: 48 } as const;
+
 /** Money in the fantasy game is in millions (M). A squad's total price may not exceed this. */
 export const FANTASY_BUDGET = 50;
 

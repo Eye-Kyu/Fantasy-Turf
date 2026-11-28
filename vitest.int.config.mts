@@ -17,5 +17,7 @@ export default defineConfig({
     include: ["src/**/*.int.test.ts"],
     // Tests share one database, so run them one file at a time.
     fileParallelism: false,
+    // Each test registers several users (scrypt) and builds a match, which can pass 5s on a slow machine.
+    testTimeout: 60_000,
   },
 });

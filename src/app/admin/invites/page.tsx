@@ -1,9 +1,9 @@
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { can } from "@/lib/auth/permissions";
 import { INVITE_TTL_DAYS } from "@/lib/auth/policy";
 import { requireUser } from "@/server/current-user";
 import { Notices } from "../../components";
+import { siteUrl } from "../../site-url";
 import { createInviteAction } from "./actions";
 
 export default async function InvitesPage({
@@ -15,10 +15,7 @@ export default async function InvitesPage({
   if (!can(user.role, "inviteUsers")) notFound();
   const { error, token } = await searchParams;
 
-  // Build the full link from the host the organizer is using right now.
-  const host = (await headers()).get("host");
-  const protocol = host?.startsWith("localhost") ? "http" : "https";
-  const link = token && host ? `${protocol}://${host}/register?invite=${encodeURIComponent(token)}` : null;
+  const link = token ? await siteUrl(`/register?invite=${encodeURIComponent(token)}`) : null;
 
   return (
     <main>

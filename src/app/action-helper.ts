@@ -9,7 +9,7 @@ import type { ZodType } from "zod";
 import type { Actor } from "@/server/actor";
 import { requireUser, toActor } from "@/server/current-user";
 import {
-  BettingError, FantasyError, ForbiddenError, InvalidFineError, NotFoundError, PlayerNotGoingError, ScoringError, TeamsLockedError,
+  BettingError, FantasyError, ForbiddenError, InvalidFineError, NotFoundError, PlayerNotGoingError, ScoringError, SocialError, TeamsLockedError,
   ViolationExistsError,
 } from "@/server/errors";
 import { revalidatePath } from "next/cache";
@@ -24,6 +24,7 @@ function errorCode(error: unknown): string | null {
   if (error instanceof ViolationExistsError) return "violation-exists";
   if (error instanceof BettingError) return `bet-${error.code}`;
   if (error instanceof FantasyError) return `fantasy-${error.code}`;
+  if (error instanceof SocialError) return error.code;
   if (error instanceof NotFoundError) return "invalid";
   return null;
 }
@@ -43,7 +44,7 @@ export async function runFormAction<T>(
   formData: FormData,
   options: {
     schema: ZodType<T>;
-    /** The page to come back to, given the validated input. */
+    /** The page to come back to, given the validated input; may end in "#section". */
     page: (input: T) => string;
     /** Notice code shown after success. */
     notice: string;
@@ -55,15 +56,17 @@ export async function runFormAction<T>(
   const user = await requireUser();
   const parsed = options.schema.safeParse(formToObject(formData));
   if (!parsed.success) redirect(`${options.invalidPage ?? "/gameweeks"}?error=invalid`);
-  const page = options.page(parsed.data);
+  // A page may end in "#section" to come back to that spot; the notice goes before it.
+  const [page, section] = options.page(parsed.data).split("#");
+  const anchor = section ? `#${section}` : "";
 
   try {
     await options.change(toActor(user), parsed.data);
   } catch (error) {
     const code = errorCode(error);
-    if (code) redirect(`${page}?error=${code}`);
+    if (code) redirect(`${page}?error=${code}${anchor}`);
     throw error;
   }
-  revalidatePath(page);
-  redirect(`${page}?saved=${options.notice}`);
+  revalidatePath(page!);
+  redirect(`${page}?saved=${options.notice}${anchor}`);
 }

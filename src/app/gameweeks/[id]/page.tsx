@@ -5,9 +5,13 @@ import { can } from "@/lib/auth/permissions";
 import { areRsvpsOpen, teamsLockAt } from "@/lib/gameweek";
 import { formatKickoff } from "@/lib/time";
 import { getGameweek, getOwnRsvp, listAttendance } from "@/server/calendar";
-import { requireUser } from "@/server/current-user";
+import { requireUser, toActor } from "@/server/current-user";
+import { getGameweekRecap } from "@/server/recap";
+import { getVoteView } from "@/server/social";
 import { GameweekNav, Notices } from "../../components";
+import { siteUrl } from "../../site-url";
 import { attendanceAction, rsvpAction } from "../actions";
+import { GameweekRecapCard, PlayerOfWeekVote, VOTE_NOTICES } from "./social";
 
 const RSVP_LABEL = { GOING: "Going", NOT_GOING: "Not going", NO_RESPONSE: "No response" } as const;
 
@@ -33,6 +37,10 @@ export default async function GameweekPage({
   const attendance = await listAttendance(db, id);
   const isOrganizer = can(user.role, "confirmAttendance");
   const going = attendance.filter((p) => p.rsvp === "GOING").length;
+  // The vote and the recap only mean something once the gameweek has kicked off.
+  const kickedOff = now.getTime() >= gameweek.kickoffAt.getTime();
+  const [vote, recap] = kickedOff ? [await getVoteView(db, id, toActor(user), now), await getGameweekRecap(db, id, now)] : [null, null];
+  const pageUrl = kickedOff ? ((await siteUrl(`/gameweeks/${id}`)) ?? undefined) : undefined;
 
   return (
     <main>
@@ -46,7 +54,10 @@ export default async function GameweekPage({
         <p>{open ? `RSVPs close ${formatKickoff(teamsLockAt(gameweek.kickoffAt))}.` : "RSVPs are closed."}</p>
       </section>
       <GameweekNav gameweekId={id} current="" />
-      <Notices error={error} saved={saved} />
+      <Notices error={error && !VOTE_NOTICES.has(error) ? error : undefined} saved={saved && !VOTE_NOTICES.has(saved) ? saved : undefined} />
+
+      {recap && <GameweekRecapCard gameweekId={id} recap={recap} url={pageUrl} />}
+      {vote && <PlayerOfWeekVote gameweekId={id} vote={vote} ownPlayerId={user.playerId} error={error} saved={saved} />}
 
       {user.playerId && (
         <section className="card">

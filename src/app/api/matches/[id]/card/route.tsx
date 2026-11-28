@@ -5,16 +5,11 @@
 import { ImageResponse } from "next/og";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { CARD } from "@/lib/card-colors";
 import { tallyScore } from "@/lib/match-events";
 import { getCurrentUser } from "@/server/current-user";
 import { NotFoundError } from "@/server/errors";
 import { getMatchView } from "@/server/scoring";
-
-/**
- * The card's colours. next/og renders without the stylesheet, so these mirror
- * --color-field and --color-field-ink in src/app/tokens.css; change them together.
- */
-const CARD = { field: "#2a0a2e", ink: "#fbf6fb", signal: "#7cf5a2" } as const;
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await getCurrentUser())) return new Response("Unauthorized", { status: 401 });

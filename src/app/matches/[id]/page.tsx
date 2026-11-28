@@ -7,13 +7,15 @@ import { areTeamsLocked } from "@/lib/gameweek";
 import { tallyScore } from "@/lib/match-events";
 import { matchSummaryText, whatsappShareUrl } from "@/lib/share";
 import { formatClock, formatKickoff } from "@/lib/time";
-import { requireUser } from "@/server/current-user";
+import { requireUser, toActor } from "@/server/current-user";
 import { NotFoundError } from "@/server/errors";
 import { getMatchView, listMatchAudit } from "@/server/scoring";
+import { getMatchSocial } from "@/server/social";
 import { Notices, Scoreboard } from "../../components";
 import {
   changePlayerAction, claimScoringAction, lockGameweekAction, motmAction, reconcileAction, releaseScoringAction, voidEventAction,
 } from "./actions";
+import { MatchTalk, TALK_NOTICES } from "./talk";
 
 const LABEL = { GOAL: "Goal", ASSIST: "Assist", SAVE: "Save", KEY_TACKLE: "Key tackle" } as const;
 
@@ -80,7 +82,7 @@ export default async function MatchPage({
     teams: teams.map((team) => ({ name: team.name, goals: score[team.id] ?? 0 })),
     scorers: [...involvement.values()],
   });
-  const audit = isOrganizer ? await listMatchAudit(db, id) : [];
+  const [audit, social] = await Promise.all([isOrganizer ? listMatchAudit(db, id) : [], getMatchSocial(db, id, toActor(user))]);
 
   return (
     <main>
@@ -92,7 +94,7 @@ export default async function MatchPage({
           {locked ? <span className="status done">Gameweek locked</span> : match.reconciledAt ? <span className="status">Reconciled</span> : null}
         </p>
       </header>
-      <Notices error={error} saved={saved} />
+      <Notices error={error && !TALK_NOTICES.has(error) ? error : undefined} saved={saved && !TALK_NOTICES.has(saved) ? saved : undefined} />
 
       <Scoreboard teams={teams} score={score} />
 
@@ -146,6 +148,8 @@ export default async function MatchPage({
           })}
         </ul>
       </section>
+
+      <MatchTalk matchId={id} social={social} error={error} saved={saved} />
 
       {canReview && (
         <section className="card">

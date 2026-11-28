@@ -4,8 +4,8 @@
  */
 import { z } from "zod";
 import { normalizePhone } from "./phone";
-import { MAX_ADJUSTMENT_POINTS, MAX_FINE_POINTS } from "./constants";
-import { EVENT_TYPES } from "./domain";
+import { MAX_ADJUSTMENT_POINTS, MAX_FINE_POINTS, SOCIAL } from "./constants";
+import { EVENT_TYPES, REACTIONS } from "./domain";
 import { parseNairobiDateTime } from "./time";
 
 const email = z.string().trim().toLowerCase().pipe(z.email());
@@ -201,3 +201,13 @@ export const resetPasswordSchema = z.object({
   token: z.string().min(1).max(200),
   password: z.string().min(8, "Use at least 8 characters").max(200),
 });
+
+// --- Social ---
+
+export const commentSchema = z.object({ matchId: z.uuid(), body: z.string().trim().min(1).max(SOCIAL.COMMENT_MAX_LENGTH) });
+
+export const removeCommentSchema = z.object({ matchId: z.uuid(), commentId: z.uuid() });
+
+export const reactionSchema = z.object({ matchId: z.uuid(), reaction: z.enum(REACTIONS) });
+
+export const voteSchema = z.object({ gameweekId: z.uuid(), playerId: z.uuid() });

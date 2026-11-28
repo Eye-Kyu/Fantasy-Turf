@@ -85,6 +85,13 @@
       "when": 1795860992485,
       "tag": "0011_point_adjustments",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795865686001,
+      "tag": "0012_social",
+      "breakpoints": true
     }
   ]
 }

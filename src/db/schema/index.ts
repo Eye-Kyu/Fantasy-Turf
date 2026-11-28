@@ -10,3 +10,4 @@ export * from "./fines";
 export * from "./adjustments";
 export * from "./fantasy";
 export * from "./betting";
+export * from "./social";

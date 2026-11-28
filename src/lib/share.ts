@@ -54,3 +54,67 @@ export function teamsAnnouncementText(input: {
   if (input.url) lines.push("", input.url);
   return lines.join("\n");
 }
+
+/** Everyone tied at the top of one recap category, and the figure they share. */
+export interface RecapLeader {
+  names: string[];
+  value: number;
+}
+
+/** A gameweek in review (built by src/server/recap.ts), for the recap card and message. */
+export interface GameweekRecap {
+  gameweekNumber: number;
+  /** False until the gameweek is locked: figures may still change. */
+  final: boolean;
+  results: { matchNumber: number; teams: SummaryTeam[] }[];
+  topScorers: RecapLeader | null;
+  topAssisters: RecapLeader | null;
+  topPoints: RecapLeader | null;
+  /** The player of the week vote, once it has closed (value = votes). */
+  playerOfWeek: RecapLeader | null;
+  /** Best fantasy squad(s) by manager name, once the gameweek is locked. */
+  bestFantasy: RecapLeader | null;
+  /** Total points lost to fines and late drop-outs. */
+  finePoints: number;
+}
+
+/** "Kamau & Pash" style list of names. */
+const joinNames = (names: readonly string[]) =>
+  names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} & ${names.at(-1)}`;
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** The recap's headline lines (label and text), shared by the message and the card. Empty categories are left out. */
+export function recapHighlights(recap: GameweekRecap): { label: string; text: string }[] {
+  const lines: { label: string; text: string }[] = [];
+  const add = (label: string, leader: RecapLeader | null, figure: (n: number) => string) => {
+    if (leader) lines.push({ label, text: `${joinNames(leader.names)} (${figure(leader.value)})` });
+  };
+  add("Player of the week", recap.playerOfWeek, (n) => plural(n, "vote"));
+  add("Top scorer", recap.topScorers, (n) => plural(n, "goal"));
+  add("Top assists", recap.topAssisters, (n) => plural(n, "assist"));
+  add("Most points", recap.topPoints, (n) => `${n} pts`);
+  add("Best fantasy squad", recap.bestFantasy, (n) => `${n} pts`);
+  if (recap.finePoints > 0) lines.push({ label: "Fines", text: `${recap.finePoints} pts deducted` });
+  return lines;
+}
+
+/** The "Gameweek in review" message for the WhatsApp group. */
+export function gameweekRecapText(recap: GameweekRecap, url?: string): string {
+  const lines = [`🗞️ Gameweek ${recap.gameweekNumber} in review${recap.final ? "" : " (provisional)"}`];
+  if (recap.results.length > 0) {
+    lines.push("");
+    for (const result of recap.results) {
+      const [a, b] = result.teams;
+      const score = a && b ? `${a.name} ${a.goals} - ${b.goals} ${b.name}` : "No score";
+      lines.push(recap.results.length > 1 ? `Match ${result.matchNumber}: ${score}` : score);
+    }
+  }
+  const highlights = recapHighlights(recap);
+  if (highlights.length > 0) {
+    lines.push("");
+    for (const h of highlights) lines.push(`• ${h.label}: ${h.text}`);
+  }
+  if (url) lines.push("", url);
+  return lines.join("\n");
+}

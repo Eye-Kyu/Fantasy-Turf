@@ -15,6 +15,7 @@ export type Action =
   | "adjustPoints"
   | "manageViolations"
   | "reconcileMatches"
+  | "moderateComments"
   | "inviteUsers"
   | "resetPasswords"
   | "manageCalendar"
@@ -28,6 +29,7 @@ const ORGANIZER_ACTIONS: readonly Action[] = [
   "adjustPoints",
   "manageViolations",
   "reconcileMatches",
+  "moderateComments",
   "inviteUsers",
   "resetPasswords",
   "manageCalendar",

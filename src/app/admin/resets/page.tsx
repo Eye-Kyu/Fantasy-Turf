@@ -1,4 +1,3 @@
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
 import { can } from "@/lib/auth/permissions";
@@ -6,6 +5,7 @@ import { RESET_TTL_HOURS } from "@/lib/auth/policy";
 import { requireUser, toActor } from "@/server/current-user";
 import { listResettableUsers } from "@/server/password-reset";
 import { Notices } from "../../components";
+import { siteUrl } from "../../site-url";
 import { createResetAction } from "./actions";
 
 export default async function ResetsPage({
@@ -18,9 +18,7 @@ export default async function ResetsPage({
   const { error, token, for: forUser } = await searchParams;
   const people = await listResettableUsers(getDb(), toActor(user));
 
-  const host = (await headers()).get("host");
-  const protocol = host?.startsWith("localhost") ? "http" : "https";
-  const link = token && host ? `${protocol}://${host}/reset?token=${encodeURIComponent(token)}` : null;
+  const link = token ? await siteUrl(`/reset?token=${encodeURIComponent(token)}`) : null;
   const target = people.find((p) => p.id === forUser);
 
   return (

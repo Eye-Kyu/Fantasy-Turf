@@ -43,6 +43,10 @@ const ERRORS = {
   "picture-too-large": "That picture is too large. Please use one under 2 MB.",
   "picture-not-yours": "You can only change your own picture.",
   "trait-exists": "A trait with that name already exists.",
+  "comment-not-yours": "You can only remove your own comments.",
+  "vote-closed": "Voting opens at kick-off and closes 48 hours later.",
+  "vote-self": "You can't vote for yourself.",
+  "vote-not-played": "You can only vote for someone who played this gameweek.",
 } as const;
 
 const NOTICES = {
@@ -73,6 +77,10 @@ const NOTICES = {
   lineup: "Lineup saved.",
   transfer: "Transfer made.",
   "gameweek-created": "Gameweek added.",
+  comment: "Comment posted.",
+  "comment-removed": "Comment removed.",
+  reaction: "Reaction saved.",
+  vote: "Vote saved.",
 } as const;
 
 /** The error text for a URL code, or null if the code is unknown. */

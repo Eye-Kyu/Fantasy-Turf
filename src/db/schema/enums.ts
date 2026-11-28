@@ -1,6 +1,6 @@
 import { pgEnum } from "drizzle-orm/pg-core";
 import { USER_ROLES } from "../../lib/auth/roles";
-import { EVENT_TYPES } from "../../lib/domain";
+import { EVENT_TYPES, REACTIONS } from "../../lib/domain";
 
 // Values come from src/lib/auth/roles.ts (see there for what each role may do).
 export const userRole = pgEnum("user_role", USER_ROLES);
@@ -22,3 +22,6 @@ export const lineupSlot = pgEnum("lineup_slot", ["STARTER", "BENCH"]);
 export const betType = pgEnum("bet_type", ["TOP_SCORER", "TOP_ASSISTS", "MATCH_WINNER"]);
 
 export const betStatus = pgEnum("bet_status", ["OPEN", "WON", "LOST", "VOID"]);
+
+// Values come from src/lib/domain.ts (see there; the emoji live in src/lib/social.ts).
+export const matchReaction = pgEnum("match_reaction", REACTIONS);

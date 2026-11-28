@@ -3,10 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
-import { attendanceSchema, rsvpSchema } from "@/lib/schemas";
+import { attendanceSchema, rsvpSchema, voteSchema } from "@/lib/schemas";
 import { confirmAttendance, setRsvp } from "@/server/calendar";
 import { requireUser, toActor } from "@/server/current-user";
 import { ForbiddenError, NotFoundError, RsvpClosedError } from "@/server/errors";
+import { castVote } from "@/server/social";
+import { runFormAction } from "../action-helper";
 
 /** Sends the user back to the gameweek page with a notice or error code. */
 function backTo(gameweekId: string, query: string): never {
@@ -49,4 +51,12 @@ export async function attendanceAction(formData: FormData): Promise<void> {
     throw error;
   }
   backTo(parsed.data.gameweekId, "saved=attendance");
+}
+
+/** Casts or changes the signed-in user's player of the week vote. */
+export async function voteAction(formData: FormData): Promise<void> {
+  await runFormAction(formData, {
+    schema: voteSchema, page: (i) => `/gameweeks/${i.gameweekId}#vote`, notice: "vote",
+    change: (actor, i) => castVote(getDb(), actor, i),
+  });
 }
