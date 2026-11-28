@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Gabarito, Manrope } from "next/font/google";
-import { LogIn, LogOut, UserRound } from "lucide-react";
+import { Bell, LogIn, UserRound } from "lucide-react";
+import { getDb } from "@/db/client";
 import { can } from "@/lib/auth/permissions";
 import { getCurrentUser } from "@/server/current-user";
+import { unreadCount } from "@/server/notifications";
 import { logoutAction } from "./auth-actions";
 import { NavTabs, type NavItem } from "./nav-tabs";
+import { SignOutButton } from "./sign-out";
 import "./globals.css";
 
 export const metadata = {
@@ -38,6 +41,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   if (user && can(user.role, "inviteUsers")) admin.push({ href: "/admin/invites", label: "Invites" });
   if (user && can(user.role, "resetPasswords")) admin.push({ href: "/admin/resets", label: "Resets" });
   if (user && can(user.role, "setTraits")) admin.push({ href: "/admin/traits", label: "Traits" });
+  const unread = user ? await unreadCount(getDb(), user.userId) : 0;
 
   return (
     <html lang="en" className={`${gabarito.variable} ${manrope.variable}`}>
@@ -65,16 +69,16 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <div className="account">
                 {user ? (
                   <>
+                    <Link href="/notifications" className="account-link bell" aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}>
+                      <Bell aria-hidden="true" />
+                      {unread > 0 && <span className="bell-count" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
+                    </Link>
                     {user.playerId && (
                       <Link href={`/players/${user.playerId}`} className="account-link" aria-label="My profile">
                         <UserRound aria-hidden="true" /><span>My profile</span>
                       </Link>
                     )}
-                    <form action={logoutAction}>
-                      <button type="submit" className="link on-field" aria-label="Sign out">
-                        <LogOut aria-hidden="true" /><span>Sign out</span>
-                      </button>
-                    </form>
+                    <SignOutButton action={logoutAction} />
                   </>
                 ) : (
                   <Link href="/login" className="account-link"><LogIn aria-hidden="true" /><span>Sign in</span></Link>

@@ -4,12 +4,13 @@
  */
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
-import { gameweeks, matchComments, matches, matchReactions, playerOfWeekVotes, players } from "@/db/schema";
+import { gameDayTeamPlayers, gameweeks, matchComments, matches, matchReactions, playerOfWeekVotes, players } from "@/db/schema";
 import { can } from "@/lib/auth/permissions";
 import type { Reaction } from "@/lib/domain";
 import { summarizeReactions, voteClosesAt, votePhase, voteWinners } from "@/lib/social";
 import type { Actor } from "./actor";
 import { NotFoundError, SocialError } from "./errors";
+import { notify } from "./notifications";
 import { getGameweekPoints } from "./points";
 
 async function assertMatchExists(db: DbExecutor, matchId: string): Promise<void> {
@@ -21,6 +22,20 @@ async function assertMatchExists(db: DbExecutor, matchId: string): Promise<void>
 export async function addComment(db: DbExecutor, actor: Actor, input: { matchId: string; body: string }): Promise<void> {
   await assertMatchExists(db, input.matchId);
   await db.insert(matchComments).values({ matchId: input.matchId, authorId: actor.userId, body: input.body });
+
+  // The players in the match and everyone already in the thread hear about it, not the author.
+  const [match] = await db.select({ number: matches.number }).from(matches).where(eq(matches.id, input.matchId));
+  const [author] = await db.select({ name: players.displayName }).from(players).where(eq(players.userId, actor.userId));
+  const playing = await db
+    .select({ userId: players.userId })
+    .from(gameDayTeamPlayers)
+    .innerJoin(players, eq(players.id, gameDayTeamPlayers.playerId))
+    .where(eq(gameDayTeamPlayers.matchId, input.matchId));
+  const thread = await db.selectDistinct({ userId: matchComments.authorId }).from(matchComments).where(eq(matchComments.matchId, input.matchId));
+  const audience = [...playing.map((p) => p.userId), ...thread.map((t) => t.userId)].filter((id) => id !== actor.userId);
+  await notify(db, audience, {
+    kind: "comment", text: `${author?.name ?? "Someone"} commented on match ${match?.number ?? ""}`.trim(), href: `/matches/${input.matchId}#talk`,
+  });
 }
 
 /**

@@ -9,7 +9,7 @@
  */
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
-import { eventAuditLogs, gameDayTeamPlayers, gameDayTeams, gameweeks, matchEvents, matches, players } from "@/db/schema";
+import { bets, eventAuditLogs, gameDayTeamPlayers, gameDayTeams, gameweeks, matchEvents, matches, players, users } from "@/db/schema";
 import { can } from "@/lib/auth/permissions";
 import type { EventType } from "@/lib/domain";
 import { areTeamsLocked } from "@/lib/gameweek";
@@ -20,6 +20,7 @@ import { NotFoundError, ScoringError } from "./errors";
 import { settleGameweekBets } from "./betting";
 import { refreshAfterCorrection } from "./corrections";
 import { applyGameweekRatings } from "./ratings";
+import { notify } from "./notifications";
 
 type AuditAction = "CREATE" | "VOID" | "EDIT" | "OVERRIDE";
 
@@ -370,6 +371,13 @@ export async function lockGameweek(db: DbExecutor, actor: Actor, gameweekId: str
     if (locked.length > 0) {
       await applyGameweekRatings(tx, gameweekId);
       await settleGameweekBets(tx, gameweekId);
+      // Everyone hears the points are final; bettors also hear their bets are settled.
+      const everyone = await tx.select({ id: users.id }).from(users);
+      await notify(tx, everyone.map((u) => u.id), {
+        kind: "gameweek-locked", text: `Gameweek ${gameweek.number} is final: see the points`, href: `/gameweeks/${gameweekId}/points`,
+      });
+      const bettors = await tx.selectDistinct({ userId: bets.userId }).from(bets).where(eq(bets.gameweekId, gameweekId));
+      await notify(tx, bettors.map((b) => b.userId), { kind: "bets-settled", text: `Your bets on Gameweek ${gameweek.number} are settled`, href: "/bets" });
     }
   });
 }
@@ -381,7 +389,7 @@ export async function getMatchView(db: DbExecutor, matchId: string) {
     .select({ id: gameDayTeams.id, name: gameDayTeams.name })
     .from(gameDayTeams)
     .where(eq(gameDayTeams.matchId, matchId))
-    .orderBy(asc(gameDayTeams.name));
+    .orderBy(asc(gameDayTeams.side));
   const members = await db
     .select({ teamId: gameDayTeamPlayers.gameDayTeamId, playerId: players.id, displayName: players.displayName })
     .from(gameDayTeamPlayers)

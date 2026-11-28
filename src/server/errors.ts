@@ -73,7 +73,7 @@ export class TeamsLockedError extends Error {
 /** A game-day team would go over the gameweek's format, or the format below a team's size. */
 export class TeamSizeError extends Error {
   constructor(
-    readonly code: "team-full" | "format-too-small",
+    readonly code: "team-full" | "format-too-small" | "team-name-taken",
     message: string,
   ) {
     super(message);
@@ -184,5 +184,16 @@ export class SocialError extends Error {
   ) {
     super(message);
     this.name = "SocialError";
+  }
+}
+
+/** A fine appeal was refused; `code` becomes a URL notice (see messages.ts). */
+export class AppealError extends Error {
+  constructor(
+    readonly code: "appeal-not-yours" | "appeal-exists" | "appeal-closed" | "appeal-own-fine",
+    message: string,
+  ) {
+    super(message);
+    this.name = "AppealError";
   }
 }

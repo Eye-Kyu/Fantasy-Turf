@@ -154,7 +154,7 @@ export async function getBettingBoard(db: DbExecutor, userId: string, gameweekId
   const matchRows = await db.select().from(matches).where(eq(matches.gameweekId, gameweekId)).orderBy(asc(matches.number));
   const ids = matchRows.map((m) => m.id);
   if (ids.length === 0) return [];
-  const teams = await db.select({ id: gameDayTeams.id, name: gameDayTeams.name, matchId: gameDayTeams.matchId }).from(gameDayTeams).where(inArray(gameDayTeams.matchId, ids)).orderBy(asc(gameDayTeams.name));
+  const teams = await db.select({ id: gameDayTeams.id, name: gameDayTeams.name, matchId: gameDayTeams.matchId }).from(gameDayTeams).where(inArray(gameDayTeams.matchId, ids)).orderBy(asc(gameDayTeams.side));
   const members = await db
     .select({ matchId: gameDayTeamPlayers.matchId, id: players.id, name: players.displayName, userId: players.userId })
     .from(gameDayTeamPlayers)

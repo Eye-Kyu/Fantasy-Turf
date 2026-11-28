@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  CalendarCog, CalendarDays, Coins, Gavel, KeyRound, ListOrdered, Scale, Shirt, Sparkles, Trophy, UserPlus, Users, type LucideIcon,
+  CalendarCog, CalendarDays, Coins, Gavel, KeyRound, ListOrdered, Scale, Settings, Shirt, Sparkles, Trophy, UserPlus, Users, type LucideIcon,
 } from "lucide-react";
 
 export interface NavItem {
@@ -51,6 +51,7 @@ export function NavTabs({ items, admin }: { items: NavItem[]; admin: NavItem[] }
   const current = all
     .filter((item) => isCurrent(pathname, item.href))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const adminCurrent = admin.find((item) => item.href === current);
 
   return (
     <>
@@ -72,6 +73,22 @@ export function NavTabs({ items, admin }: { items: NavItem[]; admin: NavItem[] }
             </Link>
           ))}
         </div>
+      )}
+      {admin.length > 0 && (
+        // Phones: the admin pages fold into one menu instead of a row that scrolls off screen.
+        <details className="admin-menu">
+          <summary className="tab">
+            <Settings aria-hidden="true" />Admin{adminCurrent ? `: ${adminCurrent.label}` : ""}
+          </summary>
+          <div className="admin-menu-list" role="navigation" aria-label="Admin">
+            {admin.map((item) => (
+              <Link key={item.href} href={item.href} className="tab" aria-current={item.href === current ? "page" : undefined}>
+                <TabIcon href={item.href} />
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        </details>
       )}
     </>
   );

@@ -7,7 +7,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import { notifications, players } from "@/db/schema";
 
-export type NotificationKind = "teams-set" | "fined" | "fine-voided" | "bet-settled" | "comment" | "appeal" | "appeal-resolved" | "gameweek-locked";
+export type NotificationKind = "fined" | "fine-voided" | "bets-settled" | "comment" | "appeal" | "appeal-resolved" | "gameweek-locked";
 
 /** How many notifications the bell lists; older ones stay in the table. */
 export const NOTIFICATION_LIST_SIZE = 20;
@@ -42,11 +42,16 @@ export async function listNotifications(db: DbExecutor, userId: string) {
     .where(eq(notifications.userId, userId))
     .orderBy(desc(notifications.createdAt))
     .limit(NOTIFICATION_LIST_SIZE);
-  const [count] = await db
+  return { items, unread: await unreadCount(db, userId) };
+}
+
+/** How many unread notifications a user has: the number on the bell. */
+export async function unreadCount(db: DbExecutor, userId: string): Promise<number> {
+  const [row] = await db
     .select({ unread: sql<number>`count(*)::int` })
     .from(notifications)
     .where(and(eq(notifications.userId, userId), isNull(notifications.readAt)));
-  return { items, unread: count?.unread ?? 0 };
+  return row?.unread ?? 0;
 }
 
 /** Marks every notification of a user as read. */

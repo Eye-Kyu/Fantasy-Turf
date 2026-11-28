@@ -1,4 +1,4 @@
-import { Megaphone } from "lucide-react";
+import { Copy, Megaphone, Pencil } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -13,7 +13,12 @@ import { requireUser } from "@/server/current-user";
 import { getGameweekTeams } from "@/server/teams";
 import { GameweekNav, Notices, kitClass } from "../../../components";
 import { CopyButton } from "./copy-button";
-import { addMatchAction, assignPlayerAction, deleteMatchAction, formatAction, unassignPlayerAction } from "./actions";
+import {
+  addMatchAction, assignPlayerAction, copyTeamsAction, deleteMatchAction, formatAction, renameTeamAction, unassignPlayerAction,
+} from "./actions";
+
+/** Summed rating of a team, a hint for evening sides out; sorting stays the organizer's call. */
+const strength = (players: { rating: number }[]) => Math.round(players.reduce((sum, p) => sum + p.rating, 0));
 
 const FORMATS = Array.from({ length: PLAYERS_PER_SIDE.MAX - PLAYERS_PER_SIDE.MIN + 1 }, (_, i) => PLAYERS_PER_SIDE.MIN + i);
 
@@ -95,19 +100,48 @@ export default async function TeamsPage({
 
       {matches.length === 0 && <div className="empty"><p>No matches set up yet.</p></div>}
 
-      {matches.map((match) => (
+      {matches.map((match, matchIndex) => {
+        const [first, second] = match.teams;
+        const gap = first && second && first.players.length > 0 && second.players.length > 0 ? Math.abs(strength(first.players) - strength(second.players)) : null;
+        const previous = matchIndex > 0 ? matches[matchIndex - 1] : undefined;
+        return (
         <section key={match.id} className="card">
           <div className="section-head">
             <h2>Match {match.number}</h2>
-            <Link href={`/matches/${match.id}`} className="button small ghost">Score &amp; events</Link>
+            <span className="row-links">
+              {canEdit && previous && previous.teams.some((t) => t.players.length > 0) && (
+                <form action={copyTeamsAction}>
+                  <input type="hidden" name="gameweekId" value={id} />
+                  <input type="hidden" name="fromMatchId" value={previous.id} />
+                  <input type="hidden" name="toMatchId" value={match.id} />
+                  <button type="submit" className="small ghost"><Copy aria-hidden="true" />Same teams as match {previous.number}</button>
+                </form>
+              )}
+              <Link href={`/matches/${match.id}`} className="button small ghost">Score &amp; events</Link>
+            </span>
           </div>
+          {gap !== null && (
+            <p className="meta">Rating gap between the sides: {gap}{gap > 60 ? ". Worth a look." : ", close."}</p>
+          )}
           <div className="teams">
             {match.teams.map((team, teamIndex) => (
               <div key={team.id} className={`team-col ${kitClass(teamIndex)}`}>
                 <h3>
                   <span><span className="kit-swatch" aria-hidden="true" />{team.name}</span> <span className="meta">{team.players.length}/{gameweek.playersPerSide}</span>
                   {team.players.length > 0 && team.players.length < gameweek.playersPerSide && <span className="status short">Short</span>}
+                  {team.players.length > 0 && <span className="meta" title="Summed rating">Rating {strength(team.players)}</span>}
                 </h3>
+                {canEdit && (
+                  <details className="rename">
+                    <summary><Pencil aria-hidden="true" />Rename</summary>
+                    <form action={renameTeamAction} className="row">
+                      <input type="hidden" name="gameweekId" value={id} />
+                      <input type="hidden" name="teamId" value={team.id} />
+                      <label>Team name<input type="text" name="name" defaultValue={team.name} maxLength={24} required /></label>
+                      <button type="submit" className="small">Save</button>
+                    </form>
+                  </details>
+                )}
                 <ul className="plain">
                   {team.players.length === 0 && <li className="muted">No players yet</li>}
                   {team.players.map((player) => (
@@ -168,7 +202,8 @@ export default async function TeamsPage({
             </div>
           )}
         </section>
-      ))}
+        );
+      })}
 
       {can(user.role, "sortTeams") && anyoneSorted && (
         <section className="card">

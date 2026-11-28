@@ -81,6 +81,8 @@ export const addMatchSchema = z.object({ gameweekId: z.uuid() });
 export const deleteMatchSchema = z.object({ gameweekId: z.uuid(), matchId: z.uuid() });
 export const assignPlayerSchema = z.object({ gameweekId: z.uuid(), teamId: z.uuid(), playerId: z.uuid() });
 export const unassignPlayerSchema = z.object({ gameweekId: z.uuid(), matchId: z.uuid(), playerId: z.uuid() });
+export const renameTeamSchema = z.object({ gameweekId: z.uuid(), teamId: z.uuid(), name: z.string().trim().min(1).max(24) });
+export const copyTeamsSchema = z.object({ gameweekId: z.uuid(), fromMatchId: z.uuid(), toMatchId: z.uuid() });
 export const formatSchema = z.object({
   gameweekId: z.uuid(),
   playersPerSide: z.coerce.number().int().min(PLAYERS_PER_SIDE.MIN).max(PLAYERS_PER_SIDE.MAX),
@@ -125,6 +127,14 @@ export const addMissedEventSchema = z.object({
   playerId: z.uuid(),
   goalClientId: z.preprocess(blankToUndefined, z.uuid().optional()),
   time: z.preprocess(blankToUndefined, z.string().regex(/^\d{2}:\d{2}$/).optional()),
+});
+
+export const appealSchema = z.object({ gameweekId: z.uuid(), fineId: z.uuid(), reason: z.string().trim().min(3).max(280) });
+export const resolveAppealSchema = z.object({
+  gameweekId: z.uuid(),
+  appealId: z.uuid(),
+  upheld: z.enum(["true", "false"]).transform((value) => value === "true"),
+  response: z.preprocess(blankToUndefined, z.string().trim().max(200).optional()),
 });
 
 export const issueFineSchema = z.object({

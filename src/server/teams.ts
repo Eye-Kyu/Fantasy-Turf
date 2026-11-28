@@ -10,6 +10,7 @@ import type { DbExecutor } from "@/db/client";
 import { attendances, gameDayTeamPlayers, gameDayTeams, gameweeks, matches, players } from "@/db/schema";
 import { areTeamsLocked } from "@/lib/gameweek";
 import { type Actor, assertCan } from "./actor";
+import { isUniqueViolation } from "./db-errors";
 import { NotFoundError, PlayerNotGoingError, TeamSizeError, TeamsLockedError } from "./errors";
 
 const DEFAULT_TEAM_NAMES = ["Team A", "Team B"] as const;
@@ -51,7 +52,7 @@ export async function createMatch(db: DbExecutor, actor: Actor, gameweekId: stri
       .insert(matches)
       .values({ gameweekId, number: latest!.number + 1 })
       .returning({ id: matches.id });
-    await tx.insert(gameDayTeams).values(DEFAULT_TEAM_NAMES.map((name) => ({ matchId: match!.id, name })));
+    await tx.insert(gameDayTeams).values(DEFAULT_TEAM_NAMES.map((name, i) => ({ matchId: match!.id, name, side: i + 1 })));
     return match!;
   });
 }
@@ -140,6 +141,53 @@ export async function setPlayersPerSide(
   await db.update(gameweeks).set({ playersPerSide: input.playersPerSide }).where(eq(gameweeks.id, input.gameweekId));
 }
 
+/**
+ * Renames a game-day team ("Team A" to "Bibs"). Organizers, until the lock. Its side, and
+ * so its kit colour, stays the same.
+ *
+ * @throws TeamSizeError("team-name-taken") if the other team in the match has that name.
+ */
+export async function renameTeam(db: DbExecutor, actor: Actor, input: { teamId: string; name: string }, now = new Date()): Promise<void> {
+  const [team] = await db.select({ matchId: gameDayTeams.matchId }).from(gameDayTeams).where(eq(gameDayTeams.id, input.teamId));
+  if (!team) throw new NotFoundError("Team");
+  const match = await loadMatch(db, team.matchId);
+  assertCanSort(actor, match.kickoffAt, now);
+  try {
+    await db.update(gameDayTeams).set({ name: input.name }).where(eq(gameDayTeams.id, input.teamId));
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new TeamSizeError("team-name-taken", "The other team already has that name");
+    throw error;
+  }
+}
+
+/**
+ * Copies one match's teams onto another match of the same gameweek, side by side:
+ * whoever was on side 1 goes to side 1, and so on. The target match's teams are cleared
+ * first. Organizers, until the lock.
+ */
+export async function copyTeams(db: DbExecutor, actor: Actor, input: { fromMatchId: string; toMatchId: string }, now = new Date()): Promise<void> {
+  const from = await loadMatch(db, input.fromMatchId);
+  const to = await loadMatch(db, input.toMatchId);
+  if (from.gameweekId !== to.gameweekId || from.id === to.id) throw new NotFoundError("Match");
+  assertCanSort(actor, to.kickoffAt, now);
+
+  await db.transaction(async (tx) => {
+    const source = await tx
+      .select({ playerId: gameDayTeamPlayers.playerId, side: gameDayTeams.side })
+      .from(gameDayTeamPlayers)
+      .innerJoin(gameDayTeams, eq(gameDayTeams.id, gameDayTeamPlayers.gameDayTeamId))
+      .where(eq(gameDayTeamPlayers.matchId, from.id));
+    const targetTeams = await tx.select({ id: gameDayTeams.id, side: gameDayTeams.side }).from(gameDayTeams).where(eq(gameDayTeams.matchId, to.id));
+    const teamOfSide = new Map(targetTeams.map((t) => [t.side, t.id]));
+    await tx.delete(gameDayTeamPlayers).where(eq(gameDayTeamPlayers.matchId, to.id));
+    const rows = source.flatMap((s) => {
+      const teamId = teamOfSide.get(s.side);
+      return teamId ? [{ gameDayTeamId: teamId, playerId: s.playerId, matchId: to.id }] : [];
+    });
+    if (rows.length > 0) await tx.insert(gameDayTeamPlayers).values(rows);
+  });
+}
+
 /** Takes a player off whichever team they are on in this match. */
 export async function unassignPlayer(
   db: DbExecutor,
@@ -161,20 +209,20 @@ export async function unassignPlayer(
 export async function getGameweekTeams(db: DbExecutor, gameweekId: string) {
   const matchRows = await db.select().from(matches).where(eq(matches.gameweekId, gameweekId)).orderBy(asc(matches.number));
   const teamRows = await db
-    .select({ id: gameDayTeams.id, matchId: gameDayTeams.matchId, name: gameDayTeams.name })
+    .select({ id: gameDayTeams.id, matchId: gameDayTeams.matchId, name: gameDayTeams.name, side: gameDayTeams.side })
     .from(gameDayTeams)
     .innerJoin(matches, eq(matches.id, gameDayTeams.matchId))
     .where(eq(matches.gameweekId, gameweekId))
-    .orderBy(asc(gameDayTeams.name));
+    .orderBy(asc(gameDayTeams.side));
   const memberRows = await db
-    .select({ teamId: gameDayTeamPlayers.gameDayTeamId, playerId: players.id, displayName: players.displayName })
+    .select({ teamId: gameDayTeamPlayers.gameDayTeamId, playerId: players.id, displayName: players.displayName, rating: players.rating })
     .from(gameDayTeamPlayers)
     .innerJoin(players, eq(players.id, gameDayTeamPlayers.playerId))
     .innerJoin(matches, eq(matches.id, gameDayTeamPlayers.matchId))
     .where(eq(matches.gameweekId, gameweekId))
     .orderBy(asc(players.displayName));
   const goingRows = await db
-    .select({ playerId: players.id, displayName: players.displayName })
+    .select({ playerId: players.id, displayName: players.displayName, rating: players.rating })
     .from(attendances)
     .innerJoin(players, eq(players.id, attendances.playerId))
     .where(and(eq(attendances.gameweekId, gameweekId), eq(attendances.rsvp, "GOING")))

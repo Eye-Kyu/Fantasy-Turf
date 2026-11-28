@@ -7,11 +7,12 @@ import { refreshAfterCorrection } from "./corrections";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { DbExecutor } from "@/db/client";
-import { fines, gameweeks, matches, players, users, violationTypes } from "@/db/schema";
+import { fineAppeals, fines, gameweeks, matches, players, users, violationTypes } from "@/db/schema";
 import { DEFAULT_VIOLATIONS } from "@/lib/violations";
 import { type Actor, assertCan } from "./actor";
 import { isUniqueViolation } from "./db-errors";
 import { InvalidFineError, NotFoundError, ViolationExistsError } from "./errors";
+import { notifyPlayers } from "./notifications";
 
 /** Adds any default violation that is not in the catalog yet; existing ones are untouched. */
 export async function seedDefaultViolations(db: DbExecutor, actor: Actor): Promise<number> {
@@ -83,7 +84,7 @@ export async function issueFine(
   if (!violation) throw new NotFoundError("Violation");
   if (!violation.isActive) throw new InvalidFineError("That violation is no longer in use");
 
-  const [gameweek] = await db.select({ id: gameweeks.id }).from(gameweeks).where(eq(gameweeks.id, input.gameweekId));
+  const [gameweek] = await db.select({ id: gameweeks.id, number: gameweeks.number }).from(gameweeks).where(eq(gameweeks.id, input.gameweekId));
   if (!gameweek) throw new NotFoundError("Gameweek");
   const [player] = await db.select({ id: players.id }).from(players).where(eq(players.id, input.playerId));
   if (!player) throw new NotFoundError("Player");
@@ -96,14 +97,18 @@ export async function issueFine(
     if (!match) throw new InvalidFineError("That match is not part of this gameweek");
   }
 
+  const points = input.points ?? violation.defaultPoints;
   await db.insert(fines).values({
     playerId: input.playerId,
     gameweekId: input.gameweekId,
     matchId: input.matchId ?? null,
     violationTypeId: violation.id,
-    points: input.points ?? violation.defaultPoints,
+    points,
     note: input.note ?? null,
     issuedById: actor.userId,
+  });
+  await notifyPlayers(db, [input.playerId], {
+    kind: "fined", text: `Fined ${points} point${points === 1 ? "" : "s"} in Gameweek ${gameweek.number}: ${violation.name}`, href: `/gameweeks/${input.gameweekId}/fines`,
   });
   await refreshAfterCorrection(db, input.gameweekId);
 }
@@ -111,10 +116,11 @@ export async function issueFine(
 /** Voids a fine (issued by mistake, or overturned). Voiding twice is harmless. */
 export async function voidFine(db: DbExecutor, actor: Actor, fineId: string, now = new Date()): Promise<void> {
   assertCan(actor, "issueFines");
-  const [fine] = await db.select({ voidedAt: fines.voidedAt, gameweekId: fines.gameweekId }).from(fines).where(eq(fines.id, fineId));
+  const [fine] = await db.select({ voidedAt: fines.voidedAt, gameweekId: fines.gameweekId, playerId: fines.playerId, points: fines.points }).from(fines).where(eq(fines.id, fineId));
   if (!fine) throw new NotFoundError("Fine");
   if (fine.voidedAt) return;
   await db.update(fines).set({ voidedAt: now, voidedById: actor.userId }).where(eq(fines.id, fineId));
+  await notifyPlayers(db, [fine.playerId], { kind: "fine-voided", text: `A fine of ${fine.points} was voided: the points are back`, href: `/gameweeks/${fine.gameweekId}/fines` });
   await refreshAfterCorrection(db, fine.gameweekId);
 }
 
@@ -128,6 +134,12 @@ async function listFinesWhere(db: DbExecutor, where: ReturnType<typeof eq>) {
       id: fines.id,
       playerId: fines.playerId,
       playerName: players.displayName,
+      playerUserId: players.userId,
+      issuedById: fines.issuedById,
+      appealId: fineAppeals.id,
+      appealStatus: fineAppeals.status,
+      appealReason: fineAppeals.reason,
+      appealResponse: fineAppeals.response,
       gameweekId: fines.gameweekId,
       gameweekNumber: gameweeks.number,
       violation: violationTypes.name,
@@ -143,6 +155,7 @@ async function listFinesWhere(db: DbExecutor, where: ReturnType<typeof eq>) {
     .innerJoin(violationTypes, eq(violationTypes.id, fines.violationTypeId))
     .innerJoin(issuer, eq(issuer.id, fines.issuedById))
     .leftJoin(issuerPlayer, eq(issuerPlayer.userId, issuer.id))
+    .leftJoin(fineAppeals, eq(fineAppeals.fineId, fines.id))
     .where(where)
     .orderBy(desc(fines.createdAt));
 }

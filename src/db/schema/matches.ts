@@ -31,8 +31,11 @@ export const gameDayTeams = pgTable(
       .notNull()
       .references(() => matches.id, { onDelete: "cascade" }),
     name: text().notNull(),
+    // 1 or 2: the side's fixed position in the match (first-listed, white bibs; second, sky),
+    // so renaming a team never reorders it.
+    side: integer().notNull().default(1),
   },
-  (t) => [unique().on(t.matchId, t.name)],
+  (t) => [unique().on(t.matchId, t.name), unique().on(t.matchId, t.side)],
 );
 
 export const gameDayTeamPlayers = pgTable(

@@ -69,10 +69,31 @@ interface FineRow {
   note: string | null;
   issuedBy: string | null;
   voidedAt: Date | null;
+  playerUserId?: string | null;
+  issuedById?: string;
+  appealId?: string | null;
+  appealStatus?: "OPEN" | "UPHELD" | "REJECTED" | null;
+  appealReason?: string | null;
+  appealResponse?: string | null;
 }
 
-/** Fines newest first; voided ones are struck through. Pass `voidAction` to show Void buttons. */
-export function FineList({ fines, voidAction }: { fines: FineRow[]; voidAction?: (formData: FormData) => Promise<void> }) {
+type FormAction = (formData: FormData) => Promise<void>;
+
+const APPEAL_LABEL = { OPEN: "Appeal pending", UPHELD: "Appeal upheld", REJECTED: "Appeal turned down" } as const;
+const APPEAL_CLASS = { OPEN: "soon", UPHELD: "ok", REJECTED: "done" } as const;
+
+/**
+ * Fines newest first; voided ones are struck through. Pass `voidAction` to show Void buttons,
+ * `appeal` (with the viewer) to let a player contest their own fine, and `resolve` to let an
+ * organizer decide appeals on fines someone else issued.
+ */
+export function FineList({ fines, voidAction, viewerUserId, appeal, resolve }: {
+  fines: FineRow[];
+  voidAction?: FormAction;
+  viewerUserId?: string;
+  appeal?: FormAction;
+  resolve?: FormAction;
+}) {
   if (fines.length === 0) return <div className="empty"><p>No fines.</p></div>;
   return (
     <ul className="plain card">
@@ -86,6 +107,32 @@ export function FineList({ fines, voidAction }: { fines: FineRow[]; voidAction?:
               {fine.issuedBy ? `. Issued by ${fine.issuedBy}` : ""}
               {fine.voidedAt ? ". Voided" : ""}
             </span>
+            {fine.appealStatus && (
+              <span className="meta">
+                <span className={`status ${APPEAL_CLASS[fine.appealStatus]}`}>{APPEAL_LABEL[fine.appealStatus]}</span> “{fine.appealReason}”
+                {fine.appealResponse ? ` Reply: ${fine.appealResponse}` : ""}
+              </span>
+            )}
+            {appeal && viewerUserId && fine.playerUserId === viewerUserId && !fine.voidedAt && !fine.appealStatus && (
+              <details className="rename">
+                <summary>Appeal this fine</summary>
+                <form action={appeal} className="row">
+                  <input type="hidden" name="gameweekId" value={fine.gameweekId} />
+                  <input type="hidden" name="fineId" value={fine.id} />
+                  <label>Why it should go<input type="text" name="reason" minLength={3} maxLength={280} required /></label>
+                  <button type="submit" className="small">Send appeal</button>
+                </form>
+              </details>
+            )}
+            {resolve && fine.appealStatus === "OPEN" && fine.appealId && fine.issuedById !== viewerUserId && (
+              <form action={resolve} className="row">
+                <input type="hidden" name="gameweekId" value={fine.gameweekId} />
+                <input type="hidden" name="appealId" value={fine.appealId} />
+                <label>Reply (optional)<input type="text" name="response" maxLength={200} /></label>
+                <button type="submit" name="upheld" value="true" className="small">Uphold: void fine</button>
+                <button type="submit" name="upheld" value="false" className="small ghost">Turn down</button>
+              </form>
+            )}
           </span>
           <span className="row-actions">
             <strong className={`row-figure${fine.voidedAt ? "" : " loss"}`}>−{fine.points}</strong>

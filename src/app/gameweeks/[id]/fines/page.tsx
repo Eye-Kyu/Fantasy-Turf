@@ -11,7 +11,7 @@ import { requireUser } from "@/server/current-user";
 import { listGameweekFines, listViolations } from "@/server/fines";
 import { getGameweekTeams } from "@/server/teams";
 import { FineList, GameweekNav, Notices } from "../../../components";
-import { issueFineAction, voidFineAction } from "./actions";
+import { appealAction, issueFineAction, resolveAppealAction, voidFineAction } from "./actions";
 
 export default async function GameweekFinesPage({
   params,
@@ -47,7 +47,7 @@ export default async function GameweekFinesPage({
       <Notices error={error} saved={saved} />
 
       <div className={canIssue ? "split" : "stack"}>
-      <FineList fines={fines} voidAction={canIssue ? voidFineAction : undefined} />
+      <FineList fines={fines} voidAction={canIssue ? voidFineAction : undefined} viewerUserId={user.userId} appeal={appealAction} resolve={canIssue ? resolveAppealAction : undefined} />
       {canIssue && (
         <form action={issueFineAction} className="card">
           <h2><Gavel aria-hidden="true" />Issue a fine</h2>

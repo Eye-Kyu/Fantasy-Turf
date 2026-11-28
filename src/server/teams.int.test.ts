@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DbExecutor } from "@/db/client";
 import { createGameweek, createSeason, setRsvp } from "./calendar";
 import { ForbiddenError, PlayerNotGoingError, TeamsLockedError } from "./errors";
-import { assignPlayer, createMatch, deleteMatch, getGameweekTeams, setPlayersPerSide, unassignPlayer } from "./teams";
+import { assignPlayer, copyTeams, createMatch, deleteMatch, getGameweekTeams, renameTeam, setPlayersPerSide, unassignPlayer } from "./teams";
 import { makeUser, withRollback } from "./test-utils";
 
 const kickoff = new Date("2099-11-28T13:00:00Z"); // lock at 10:00Z
@@ -131,5 +131,32 @@ describe("sorting players into teams", () => {
       await expect(
         setPlayersPerSide(db, organizer.actor, { gameweekId: gameweek.id, playersPerSide: 6 }, kickoff),
       ).rejects.toBeInstanceOf(TeamsLockedError);
+    }));
+});
+
+describe("renaming and copying teams", () => {
+  it("renames a team without moving it to the other side, and refuses a clash", () =>
+    withRollback(async (db) => {
+      const s = await setup(db, 0);
+      await renameTeam(db, s.organizer.actor, { teamId: s.teamA.id, name: "Zebras" }, beforeLock);
+      const [view] = await getGameweekTeams(db, s.gameweek.id);
+      expect(view!.teams.map((t) => [t.name, t.side])).toEqual([["Zebras", 1], ["Team B", 2]]);
+      await expect(renameTeam(db, s.organizer.actor, { teamId: s.teamA.id, name: "Team B" }, beforeLock)).rejects.toMatchObject({ code: "team-name-taken" });
+    }));
+
+  it("copies one match's sides onto the next, replacing what was there", () =>
+    withRollback(async (db) => {
+      const s = await setup(db, 3);
+      await assignPlayer(db, s.organizer.actor, { teamId: s.teamA.id, playerId: s.going[0]!.playerId }, beforeLock);
+      await assignPlayer(db, s.organizer.actor, { teamId: s.teamB.id, playerId: s.going[1]!.playerId }, beforeLock);
+      const second = await createMatch(db, s.organizer.actor, s.gameweek.id, beforeLock);
+      const [, before] = await getGameweekTeams(db, s.gameweek.id);
+      await assignPlayer(db, s.organizer.actor, { teamId: before!.teams[0]!.id, playerId: s.going[2]!.playerId }, beforeLock);
+
+      await copyTeams(db, s.organizer.actor, { fromMatchId: s.match.id, toMatchId: second.id }, beforeLock);
+      const [, after] = await getGameweekTeams(db, s.gameweek.id);
+      expect(after!.teams[0]!.players.map((p) => p.playerId)).toEqual([s.going[0]!.playerId]);
+      expect(after!.teams[1]!.players.map((p) => p.playerId)).toEqual([s.going[1]!.playerId]);
+      await expect(copyTeams(db, s.going[0]!.actor, { fromMatchId: s.match.id, toMatchId: second.id }, beforeLock)).rejects.toBeInstanceOf(ForbiddenError);
     }));
 });
