@@ -1,4 +1,6 @@
-import { boolean, date, doublePrecision, integer, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, check, date, doublePrecision, integer, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
+import { PLAYERS_PER_SIDE } from "../../lib/constants";
 import { createdAt, id, timestamptz } from "./columns";
 import { rsvpStatus } from "./enums";
 import { players } from "./people";
@@ -24,8 +26,17 @@ export const gameweeks = pgTable(
     kickoffAt: timestamptz().notNull(),
     // Set when reconciliation is confirmed; later edits need an OVERRIDE audit.
     lockedAt: timestamptz(),
+    // The format (4- to 6-a-side), set by an organizer until the lock. Caps each game-day
+    // team's size and sets how many players every fantasy lineup starts that week.
+    playersPerSide: integer().notNull().default(PLAYERS_PER_SIDE.DEFAULT),
   },
-  (t) => [unique().on(t.seasonId, t.number)],
+  (t) => [
+    unique().on(t.seasonId, t.number),
+    check(
+      "gameweeks_players_per_side_range",
+      sql`${t.playersPerSide} BETWEEN ${sql.raw(String(PLAYERS_PER_SIDE.MIN))} AND ${sql.raw(String(PLAYERS_PER_SIDE.MAX))}`,
+    ),
+  ],
 );
 
 export const attendances = pgTable(

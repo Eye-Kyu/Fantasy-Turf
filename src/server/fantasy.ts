@@ -1,31 +1,44 @@
 /**
  * Fantasy squads, weekly lineups and transfers.
  *
- * A squad is 4 starters + 2 bench (SQUAD) bought within FANTASY_BUDGET at current prices.
- * Lineups are per gameweek and frozen when teams lock (the lineup deadline equals the
- * lock). Every squad change goes through createSquad or transferPlayer, and each makes
- * sure the next open gameweek has a lineup, so a gameweek that nobody touched can
- * simply copy the previous lineup when it freezes.
+ * A squad is SQUAD.SIZE players bought within FANTASY_BUDGET at current prices. Each
+ * gameweek's lineup starts as many players as that gameweek's format (4- to 6-a-side) and
+ * benches the rest. Lineups are per gameweek and frozen when teams lock (the lineup
+ * deadline equals the lock).
+ *
+ * Invariant that keeps copying safe: every squad change (createSquad, addPlayer,
+ * transferPlayer, chips) first makes sure the open gameweek has a lineup, and creating any
+ * lineup first creates the missing ones of earlier gameweeks. So when a gameweek's lineup
+ * is created, the roster is still the one it had at that gameweek's lock, and the
+ * previous gameweek's lineup is stored and can be copied.
  */
 import { and, asc, desc, eq, lt, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import {
-  fantasyLineupPlayers, fantasyLineups, fantasySquadPlayers, fantasySquads, gameweeks, players, seasons, transfers,
+  fantasyChips, fantasyLineupPlayers, fantasyLineups, fantasySquadPlayers, fantasySquads, gameweeks, players, seasons, transfers,
 } from "@/db/schema";
 import { FANTASY_BUDGET, SQUAD, TRANSFERS_PER_GAMEWEEK } from "@/lib/constants";
+import type { Chip } from "@/lib/domain";
+import { fitLineup } from "@/lib/fantasy";
 import { areTeamsLocked, teamsLockAt } from "@/lib/gameweek";
 import { fromTenths, toTenths } from "@/lib/rating";
 import type { Actor } from "./actor";
 import { isUniqueViolation } from "./db-errors";
 import { FantasyError } from "./errors";
 
-const SQUAD_SIZE = SQUAD.STARTERS + SQUAD.BENCH;
-
 export interface LineupEntry {
   playerId: string;
   slot: "STARTER" | "BENCH";
   benchOrder: number | null;
   isCaptain: boolean;
+}
+
+/** The gameweek fields lineup rules need. */
+export interface LineupGameweek {
+  id: string;
+  seasonId: string;
+  kickoffAt: Date;
+  playersPerSide: number;
 }
 
 /** The newest season, which is the one fantasy is played in. */
@@ -57,20 +70,54 @@ export async function getSquad(db: DbExecutor, userId: string, seasonId: string)
   return { ...squad, bank: Number(squad.bank), players: members.map((m) => ({ ...m, price: Number(m.price) })) };
 }
 
-async function requireSquad(db: DbExecutor, actor: Actor, seasonId: string) {
+export async function requireSquad(db: DbExecutor, actor: Actor, seasonId: string) {
   const squad = await getSquad(db, actor.userId, seasonId);
   if (!squad) throw new FantasyError("no-squad", "You don't have a squad yet");
   return squad;
 }
 
-/** A sensible lineup for a squad with none: the four dearest start, captain is the dearest. */
-function defaultLineup(squadPlayers: readonly { id: string }[]): LineupEntry[] {
-  return squadPlayers.map((player, index) => ({
-    playerId: player.id,
-    slot: index < SQUAD.STARTERS ? "STARTER" : "BENCH",
-    benchOrder: index < SQUAD.STARTERS ? null : index - SQUAD.STARTERS + 1,
-    isCaptain: index === 0,
-  }));
+/** The chip a squad played on a gameweek, if any. */
+export async function chipFor(db: DbExecutor, squadId: string, gameweekId: string): Promise<Chip | null> {
+  const [row] = await db
+    .select({ chip: fantasyChips.chip })
+    .from(fantasyChips)
+    .where(and(eq(fantasyChips.squadId, squadId), eq(fantasyChips.gameweekId, gameweekId)));
+  return row?.chip ?? null;
+}
+
+/** Throws if a Free Hit is running this gameweek: the roster stays frozen until it ends. */
+async function assertNoFreeHit(db: DbExecutor, squadId: string, gameweekId: string) {
+  if ((await chipFor(db, squadId, gameweekId)) === "FREE_HIT") {
+    throw new FantasyError("free-hit-active", "Your Free Hit is on: swap players for this week, or cancel it to change your squad");
+  }
+}
+
+/** The roster, dearest first: the order a default lineup picks starters in. */
+async function rosterIds(db: DbExecutor, squadId: string): Promise<string[]> {
+  const rows = await db
+    .select({ id: players.id })
+    .from(fantasySquadPlayers)
+    .innerJoin(players, eq(players.id, fantasySquadPlayers.playerId))
+    .where(eq(fantasySquadPlayers.squadId, squadId))
+    .orderBy(desc(players.price), asc(players.displayName));
+  return rows.map((r) => r.id);
+}
+
+/** Everyone on the bench in roster order; fitLineup then starts the dearest. */
+function benchAll(ids: readonly string[]): LineupEntry[] {
+  return ids.map((playerId, i) => ({ playerId, slot: "BENCH", benchOrder: i + 1, isCaptain: false }));
+}
+
+/**
+ * A copied lineup brought in line with the roster: players who left are dropped and new
+ * ones join the end of the bench (fitLineup tidies up the order and the captain).
+ */
+function matchRoster(entries: readonly LineupEntry[], roster: readonly string[]): LineupEntry[] {
+  const inRoster = new Set(roster);
+  const kept = entries.filter((e) => inRoster.has(e.playerId));
+  const present = new Set(kept.map((e) => e.playerId));
+  const joined = roster.filter((id) => !present.has(id)).map((playerId, i) => ({ playerId, slot: "BENCH" as const, benchOrder: 1000 + i, isCaptain: false }));
+  return [...kept, ...joined];
 }
 
 async function readLineup(db: DbExecutor, lineupId: string): Promise<LineupEntry[]> {
@@ -85,67 +132,105 @@ async function readLineup(db: DbExecutor, lineupId: string): Promise<LineupEntry
     .where(eq(fantasyLineupPlayers.lineupId, lineupId));
 }
 
-async function writeLineup(db: DbExecutor, squadId: string, gameweekId: string, entries: readonly LineupEntry[]) {
+export async function writeLineup(db: DbExecutor, squadId: string, gameweekId: string, entries: readonly LineupEntry[]) {
   const [lineup] = await db
     .insert(fantasyLineups)
     .values({ squadId, gameweekId })
     .onConflictDoUpdate({ target: [fantasyLineups.squadId, fantasyLineups.gameweekId], set: { points: null } })
     .returning({ id: fantasyLineups.id });
   await db.delete(fantasyLineupPlayers).where(eq(fantasyLineupPlayers.lineupId, lineup!.id));
-  await db.insert(fantasyLineupPlayers).values(entries.map((entry) => ({ lineupId: lineup!.id, ...entry })));
+  if (entries.length > 0) await db.insert(fantasyLineupPlayers).values(entries.map((entry) => ({ lineupId: lineup!.id, ...entry })));
+}
+
+/** Deletes a squad's lineup for a gameweek, so the next ensureLineup builds it afresh. */
+export async function deleteLineup(db: DbExecutor, squadId: string, gameweekId: string) {
+  await db.delete(fantasyLineups).where(and(eq(fantasyLineups.squadId, squadId), eq(fantasyLineups.gameweekId, gameweekId)));
 }
 
 /**
- * Makes sure the squad has a lineup for the gameweek: copies its most recent earlier one
- * (valid because the squad has not changed since), or starts from the default.
+ * The lineup that applies to a gameweek without writing anything: the stored one, or else
+ * a copy of the previous gameweek's, fitted to this gameweek's format. `stored` is the
+ * lineup as saved (before fitting), or null if there is none yet.
+ *
+ * A Free Hit lineup is never copied: the week after one goes back to the latest lineup
+ * before it, matched to the roster. An open gameweek's new lineup is matched to the roster
+ * too, so a Free Hit cancelled after a transfer keeps the transfer.
  */
-async function ensureLineup(db: DbExecutor, squadId: string, gameweek: { id: string; seasonId: string; kickoffAt: Date }) {
+async function resolveLineup(db: DbExecutor, squadId: string, gameweek: LineupGameweek, now: Date) {
   const [existing] = await db
     .select({ id: fantasyLineups.id })
     .from(fantasyLineups)
     .where(and(eq(fantasyLineups.squadId, squadId), eq(fantasyLineups.gameweekId, gameweek.id)));
-  if (existing) return readLineup(db, existing.id);
+  if (existing) {
+    const stored = await readLineup(db, existing.id);
+    return { entries: fitLineup(stored, gameweek.playersPerSide), stored };
+  }
 
-  const [previous] = await db
-    .select({ id: fantasyLineups.id })
+  const earlier = await db
+    .select({ id: fantasyLineups.id, chip: fantasyChips.chip })
     .from(fantasyLineups)
     .innerJoin(gameweeks, eq(gameweeks.id, fantasyLineups.gameweekId))
+    .leftJoin(fantasyChips, and(eq(fantasyChips.squadId, fantasyLineups.squadId), eq(fantasyChips.gameweekId, fantasyLineups.gameweekId)))
     .where(and(eq(fantasyLineups.squadId, squadId), eq(gameweeks.seasonId, gameweek.seasonId), lt(gameweeks.kickoffAt, gameweek.kickoffAt)))
-    .orderBy(desc(gameweeks.kickoffAt))
-    .limit(1);
+    .orderBy(desc(gameweeks.kickoffAt));
+  const afterFreeHit = earlier[0]?.chip === "FREE_HIT";
+  const base = earlier.find((lineup) => lineup.chip !== "FREE_HIT");
+  const roster = await rosterIds(db, squadId);
 
   let entries: LineupEntry[];
-  if (previous) {
-    entries = await readLineup(db, previous.id);
-  } else {
-    const members = await db
-      .select({ id: players.id })
-      .from(fantasySquadPlayers)
-      .innerJoin(players, eq(players.id, fantasySquadPlayers.playerId))
-      .where(eq(fantasySquadPlayers.squadId, squadId))
-      .orderBy(desc(players.price), asc(players.displayName));
-    entries = defaultLineup(members);
-  }
-  await writeLineup(db, squadId, gameweek.id, entries);
+  if (!base) entries = benchAll(roster);
+  else if (afterFreeHit || !areTeamsLocked(gameweek.kickoffAt, now)) entries = matchRoster(await readLineup(db, base.id), roster);
+  else entries = await readLineup(db, base.id);
+  return { entries: fitLineup(entries, gameweek.playersPerSide), stored: null };
+}
+
+const sameLineup = (a: readonly LineupEntry[], b: readonly LineupEntry[]) => {
+  const key = (entries: readonly LineupEntry[]) =>
+    JSON.stringify([...entries].sort((x, y) => x.playerId.localeCompare(y.playerId)).map((e) => [e.playerId, e.slot, e.benchOrder, e.isCaptain]));
+  return key(a) === key(b);
+};
+
+/** Stores the resolved lineup if it is new, or if fitting it to the format changed it. */
+async function syncLineup(db: DbExecutor, squadId: string, gameweek: LineupGameweek, now: Date): Promise<LineupEntry[]> {
+  const { entries, stored } = await resolveLineup(db, squadId, gameweek, now);
+  if (!stored || !sameLineup(stored, entries)) await writeLineup(db, squadId, gameweek.id, entries);
   return entries;
 }
 
-/** The lineup that applies to a gameweek (the default if none was saved yet), for display. */
+/**
+ * Makes sure the squad has a lineup for the gameweek, creating the missing lineups of
+ * earlier gameweeks it should have scored first (see the invariant at the top).
+ */
+export async function ensureLineup(db: DbExecutor, squadId: string, gameweek: LineupGameweek, now = new Date()): Promise<LineupEntry[]> {
+  const [squad] = await db.select({ createdAt: fantasySquads.createdAt }).from(fantasySquads).where(eq(fantasySquads.id, squadId));
+  const missing = await db
+    .select({ id: gameweeks.id, seasonId: gameweeks.seasonId, kickoffAt: gameweeks.kickoffAt, playersPerSide: gameweeks.playersPerSide })
+    .from(gameweeks)
+    .leftJoin(fantasyLineups, and(eq(fantasyLineups.gameweekId, gameweeks.id), eq(fantasyLineups.squadId, squadId)))
+    .where(and(eq(gameweeks.seasonId, gameweek.seasonId), lt(gameweeks.kickoffAt, gameweek.kickoffAt), sql`${fantasyLineups.id} IS NULL`))
+    .orderBy(asc(gameweeks.kickoffAt));
+  for (const earlier of missing) {
+    // Squads created after a lock score nothing for that gameweek, so they get no lineup.
+    if (squad && squad.createdAt <= teamsLockAt(earlier.kickoffAt)) await syncLineup(db, squadId, earlier, now);
+  }
+  return syncLineup(db, squadId, gameweek, now);
+}
+
+/** The lineup that applies to a gameweek, for display; writes nothing. */
 export async function getLineupForDisplay(
   db: DbExecutor,
-  squad: { id: string; players: { id: string }[] },
+  squad: { id: string },
   gameweekId: string,
+  now = new Date(),
 ): Promise<LineupEntry[]> {
-  const [lineup] = await db
-    .select({ id: fantasyLineups.id })
-    .from(fantasyLineups)
-    .where(and(eq(fantasyLineups.squadId, squad.id), eq(fantasyLineups.gameweekId, gameweekId)));
-  return lineup ? readLineup(db, lineup.id) : defaultLineup(squad.players);
+  const [gameweek] = await db.select().from(gameweeks).where(eq(gameweeks.id, gameweekId));
+  if (!gameweek) return [];
+  return (await resolveLineup(db, squad.id, gameweek, now)).entries;
 }
 
 /**
- * Builds a squad within the budget. Needs a season; the first lineup is the default and
- * applies from the next open gameweek.
+ * Builds a squad of SQUAD.SIZE players within the budget. Needs a season; the first lineup
+ * starts the dearest players and applies from the next open gameweek.
  */
 export async function createSquad(
   db: DbExecutor,
@@ -154,8 +239,8 @@ export async function createSquad(
   now = new Date(),
 ): Promise<void> {
   const ids = [...new Set(input.playerIds)];
-  if (ids.length !== SQUAD_SIZE || input.playerIds.length !== SQUAD_SIZE) {
-    throw new FantasyError("squad-invalid", `Pick exactly ${SQUAD_SIZE} different players`);
+  if (ids.length !== SQUAD.SIZE || input.playerIds.length !== SQUAD.SIZE) {
+    throw new FantasyError("squad-invalid", `Pick exactly ${SQUAD.SIZE} different players`);
   }
 
   await db.transaction(async (tx) => {
@@ -163,7 +248,7 @@ export async function createSquad(
     if (!season) throw new FantasyError("no-gameweek", "There is no season yet");
 
     const chosen = await tx.select({ id: players.id, price: players.price }).from(players).where(sql`${players.id} IN ${ids}`);
-    if (chosen.length !== SQUAD_SIZE) throw new FantasyError("squad-invalid", "Some of those players don't exist");
+    if (chosen.length !== SQUAD.SIZE) throw new FantasyError("squad-invalid", "Some of those players don't exist");
     const cost = chosen.reduce((sum, p) => sum + toTenths(p.price), 0);
     if (cost > toTenths(FANTASY_BUDGET)) {
       throw new FantasyError("over-budget", `Over budget by ${fromTenths(cost - toTenths(FANTASY_BUDGET)).toFixed(1)}M`);
@@ -175,7 +260,7 @@ export async function createSquad(
       [{ id: squadId }] = (await tx.transaction((inner) =>
         inner
           .insert(fantasySquads)
-          .values({ userId: actor.userId, seasonId: input.seasonId, bank: fromTenths(toTenths(FANTASY_BUDGET) - cost).toFixed(1) })
+          .values({ userId: actor.userId, seasonId: input.seasonId, bank: fromTenths(toTenths(FANTASY_BUDGET) - cost).toFixed(1), createdAt: now })
           .returning({ id: fantasySquads.id }),
       )) as [{ id: string }];
     } catch (error) {
@@ -185,13 +270,47 @@ export async function createSquad(
     await tx.insert(fantasySquadPlayers).values(ids.map((playerId) => ({ squadId, playerId })));
 
     const open = await getOpenGameweek(tx, input.seasonId, now);
-    if (open) await ensureLineup(tx, squadId, open);
+    if (open) await ensureLineup(tx, squadId, open, now);
   });
 }
 
 /**
- * Saves the lineup for a gameweek that has not locked: who starts, the bench order (first
- * entry comes on first) and the captain, who must be a starter.
+ * Fills an empty place in a squad that has fewer than SQUAD.SIZE players (squads made when
+ * the squad was smaller). Costs money but no transfer; the player joins the end of the
+ * bench of the next open gameweek.
+ */
+export async function addPlayer(
+  db: DbExecutor,
+  actor: Actor,
+  input: { seasonId: string; playerId: string },
+  now = new Date(),
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const squad = await requireSquad(tx, actor, input.seasonId);
+    if (squad.players.length >= SQUAD.SIZE) throw new FantasyError("squad-full", "Your squad is full; use a transfer instead");
+    const open = await getOpenGameweek(tx, input.seasonId, now);
+    if (!open) throw new FantasyError("no-gameweek", "There is no upcoming gameweek to add a player for");
+    await assertNoFreeHit(tx, squad.id, open.id);
+    if (squad.players.some((p) => p.id === input.playerId)) throw new FantasyError("squad-invalid", "That player is already in your squad");
+
+    const [incoming] = await tx.select({ id: players.id, price: players.price }).from(players).where(eq(players.id, input.playerId));
+    if (!incoming) throw new FantasyError("squad-invalid", "No such player");
+    const bank = toTenths(squad.bank) - toTenths(incoming.price);
+    if (bank < 0) throw new FantasyError("over-budget", `You need ${fromTenths(-bank).toFixed(1)}M more for that player`);
+
+    const entries = await ensureLineup(tx, squad.id, open, now);
+    await tx.insert(fantasySquadPlayers).values({ squadId: squad.id, playerId: incoming.id });
+    await tx.update(fantasySquads).set({ bank: fromTenths(bank).toFixed(1) }).where(eq(fantasySquads.id, squad.id));
+    const joined: LineupEntry = { playerId: incoming.id, slot: "BENCH", benchOrder: entries.length + 1, isCaptain: false };
+    await writeLineup(tx, squad.id, open.id, fitLineup([...entries, joined], open.playersPerSide));
+  });
+}
+
+/**
+ * Saves the lineup for a gameweek that has not locked: who starts (exactly the
+ * gameweek's format, or everyone if the squad is still smaller), the bench order (first
+ * entry comes on first) and the captain, who must be a starter. The players must be the
+ * ones in this week's lineup (the roster, or the Free Hit picks).
  */
 export async function setLineup(
   db: DbExecutor,
@@ -204,16 +323,17 @@ export async function setLineup(
   if (areTeamsLocked(gameweek.kickoffAt, now)) throw new FantasyError("lineup-locked", "This gameweek has locked");
   const squad = await requireSquad(db, actor, gameweek.seasonId);
 
+  const current = (await resolveLineup(db, squad.id, gameweek, now)).entries;
+  const pool = new Set(current.map((e) => e.playerId));
   const chosen = [...input.starterIds, ...input.benchIds];
-  const inSquad = new Set(squad.players.map((p) => p.id));
   if (
-    input.starterIds.length !== SQUAD.STARTERS ||
-    input.benchIds.length !== SQUAD.BENCH ||
-    new Set(chosen).size !== SQUAD_SIZE ||
-    !chosen.every((id) => inSquad.has(id)) ||
+    input.starterIds.length !== Math.min(gameweek.playersPerSide, pool.size) ||
+    chosen.length !== pool.size ||
+    new Set(chosen).size !== pool.size ||
+    !chosen.every((id) => pool.has(id)) ||
     !input.starterIds.includes(input.captainId)
   ) {
-    throw new FantasyError("squad-invalid", "A lineup needs 4 starters, 2 bench players from your squad, and a starting captain");
+    throw new FantasyError("lineup-invalid", `Start ${gameweek.playersPerSide} players, bench the rest and captain a starter`);
   }
 
   await writeLineup(db, squad.id, gameweek.id, [
@@ -225,7 +345,8 @@ export async function setLineup(
 /**
  * Swaps one player for another: one transfer per gameweek, applied to the next open
  * gameweek. The outgoing player is sold and the incoming one bought at today's prices;
- * the lineup keeps the incoming player in the outgoing player's place.
+ * the lineup keeps the incoming player in the outgoing player's place. Not allowed while
+ * a Free Hit is on.
  */
 export async function transferPlayer(
   db: DbExecutor,
@@ -237,6 +358,7 @@ export async function transferPlayer(
     const squad = await requireSquad(tx, actor, input.seasonId);
     const open = await getOpenGameweek(tx, input.seasonId, now);
     if (!open) throw new FantasyError("no-gameweek", "There is no upcoming gameweek to transfer for");
+    await assertNoFreeHit(tx, squad.id, open.id);
 
     const outgoing = squad.players.find((p) => p.id === input.playerOutId);
     if (!outgoing || squad.players.some((p) => p.id === input.playerInId)) {
@@ -261,7 +383,7 @@ export async function transferPlayer(
     }
 
     // Copy the lineup first (while it still matches the old squad), then swap the player.
-    const entries = await ensureLineup(tx, squad.id, open);
+    const entries = await ensureLineup(tx, squad.id, open, now);
     await tx
       .update(fantasySquadPlayers)
       .set({ playerId: incoming.id })
@@ -291,7 +413,8 @@ export async function listMarket(db: DbExecutor) {
 
 /**
  * Freezes every squad's lineup for a gameweek whose lock has passed: squads that never
- * saved one copy their previous lineup. Squads created after the lock are skipped.
+ * saved one copy their previous lineup, and saved ones are fitted to the final format.
+ * Squads created after the lock are skipped.
  */
 export async function freezeLineups(db: DbExecutor, gameweekId: string): Promise<void> {
   const [gameweek] = await db.select().from(gameweeks).where(eq(gameweeks.id, gameweekId));
@@ -303,6 +426,6 @@ export async function freezeLineups(db: DbExecutor, gameweekId: string): Promise
     .from(fantasySquads)
     .where(eq(fantasySquads.seasonId, gameweek.seasonId));
   for (const squad of squads) {
-    if (squad.createdAt <= lockAt) await ensureLineup(db, squad.id, gameweek);
+    if (squad.createdAt <= lockAt) await ensureLineup(db, squad.id, gameweek, lockAt);
   }
 }

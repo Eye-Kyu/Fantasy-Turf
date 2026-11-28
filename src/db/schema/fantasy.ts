@@ -1,7 +1,7 @@
 import { boolean, integer, numeric, pgTable, primaryKey, unique, uuid } from "drizzle-orm/pg-core";
 import { createdAt, id } from "./columns";
 import { gameweeks, seasons } from "./calendar";
-import { lineupSlot } from "./enums";
+import { fantasyChip, lineupSlot } from "./enums";
 import { players, users } from "./people";
 
 // A manager's persistent roster for one season.
@@ -25,7 +25,7 @@ export const fantasySquads = pgTable(
   (t) => [unique().on(t.userId, t.seasonId)],
 );
 
-// Current roster membership (6 players). Starter/bench/captain live on the
+// Current roster membership (SQUAD.SIZE players; fewer while an old squad fills up). Starter/bench/captain live on the
 // per-gameweek lineup so past gameweeks keep scoring from the lineup as it stood.
 export const fantasySquadPlayers = pgTable(
   "fantasy_squad_players",
@@ -40,7 +40,8 @@ export const fantasySquadPlayers = pgTable(
   (t) => [primaryKey({ columns: [t.squadId, t.playerId] })],
 );
 
-// Snapshot of a squad's selection for one gameweek, frozen at the lineup deadline.
+// Snapshot of a squad's selection for one gameweek, frozen at the lineup deadline. With
+// the Free Hit chip it may hold players who are not in the roster (that week only).
 export const fantasyLineups = pgTable(
   "fantasy_lineups",
   {
@@ -95,4 +96,23 @@ export const transfers = pgTable(
   // Enforces the 1-transfer-per-gameweek limit (TRANSFERS_PER_GAMEWEEK in
   // src/lib/constants.ts). Raising the limit means dropping this constraint.
   (t) => [unique().on(t.squadId, t.gameweekId)],
+);
+
+// A chip a squad played on a gameweek. Squads are per season, so the first unique makes
+// each chip once per season and the second allows one chip per gameweek. Cancelling
+// before the deadline deletes the row (nothing has been scored yet).
+export const fantasyChips = pgTable(
+  "fantasy_chips",
+  {
+    id: id(),
+    squadId: uuid()
+      .notNull()
+      .references(() => fantasySquads.id, { onDelete: "cascade" }),
+    gameweekId: uuid()
+      .notNull()
+      .references(() => gameweeks.id, { onDelete: "cascade" }),
+    chip: fantasyChip().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique().on(t.squadId, t.chip), unique().on(t.squadId, t.gameweekId)],
 );

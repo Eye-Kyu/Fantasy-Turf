@@ -2,16 +2,16 @@ import { describe, expect, it } from "vitest";
 import type { DbExecutor } from "@/db/client";
 import { createGameweek, createSeason, setRsvp } from "./calendar";
 import { ForbiddenError, PlayerNotGoingError, TeamsLockedError } from "./errors";
-import { assignPlayer, createMatch, deleteMatch, getGameweekTeams, unassignPlayer } from "./teams";
+import { assignPlayer, createMatch, deleteMatch, getGameweekTeams, setPlayersPerSide, unassignPlayer } from "./teams";
 import { makeUser, withRollback } from "./test-utils";
 
-const kickoff = new Date("2026-11-28T13:00:00Z"); // lock at 10:00Z
-const beforeLock = new Date("2026-11-28T09:00:00Z");
+const kickoff = new Date("2099-11-28T13:00:00Z"); // lock at 10:00Z
+const beforeLock = new Date("2099-11-28T09:00:00Z");
 
 /** An organizer, a gameweek, and `count` players who are going. */
 async function setup(db: DbExecutor, count = 2) {
   const organizer = await makeUser(db, "Organizer", "ORGANIZER");
-  const season = await createSeason(db, organizer.actor, { name: `S${crypto.randomUUID().slice(0, 8)}`, startsOn: "2026-11-01" });
+  const season = await createSeason(db, organizer.actor, { name: `S${crypto.randomUUID().slice(0, 8)}`, startsOn: "2099-11-01" });
   const gameweek = await createGameweek(db, organizer.actor, { seasonId: season.id, kickoffAt: kickoff });
   const going = [];
   for (let i = 0; i < count; i++) {
@@ -93,7 +93,7 @@ describe("sorting players into teams", () => {
       const player = going[0]!;
       await assignPlayer(db, organizer.actor, { teamId: teamA.id, playerId: player.playerId }, beforeLock);
 
-      const atLock = new Date("2026-11-28T10:00:00Z");
+      const atLock = new Date("2099-11-28T10:00:00Z");
       await expect(createMatch(db, organizer.actor, gameweek.id, atLock)).rejects.toBeInstanceOf(TeamsLockedError);
       await expect(
         unassignPlayer(db, organizer.actor, { matchId: match.id, playerId: player.playerId }, atLock),
@@ -102,5 +102,34 @@ describe("sorting players into teams", () => {
         assignPlayer(db, organizer.actor, { teamId: teamA.id, playerId: player.playerId }, atLock),
       ).rejects.toBeInstanceOf(TeamsLockedError);
       await expect(deleteMatch(db, organizer.actor, match.id, atLock)).rejects.toBeInstanceOf(TeamsLockedError);
+    }));
+
+  it("keeps each team within the gameweek's format", () =>
+    withRollback(async (db) => {
+      const { organizer, gameweek, going, teamA, teamB } = await setup(db, 6);
+      for (const p of going.slice(0, 4)) await assignPlayer(db, organizer.actor, { teamId: teamA.id, playerId: p.playerId }, beforeLock);
+      // Putting a player back on the team they are already on is not "one more".
+      await assignPlayer(db, organizer.actor, { teamId: teamA.id, playerId: going[0]!.playerId }, beforeLock);
+      await expect(
+        assignPlayer(db, organizer.actor, { teamId: teamA.id, playerId: going[4]!.playerId }, beforeLock),
+      ).rejects.toMatchObject({ code: "team-full" });
+
+      await setPlayersPerSide(db, organizer.actor, { gameweekId: gameweek.id, playersPerSide: 5 }, beforeLock);
+      await assignPlayer(db, organizer.actor, { teamId: teamA.id, playerId: going[4]!.playerId }, beforeLock);
+      await assignPlayer(db, organizer.actor, { teamId: teamB.id, playerId: going[5]!.playerId }, beforeLock);
+      await expect(
+        setPlayersPerSide(db, organizer.actor, { gameweekId: gameweek.id, playersPerSide: 4 }, beforeLock),
+      ).rejects.toMatchObject({ code: "format-too-small" });
+    }));
+
+  it("lets only organizers change the format, and only before the lock", () =>
+    withRollback(async (db) => {
+      const { organizer, gameweek, going } = await setup(db, 1);
+      await expect(
+        setPlayersPerSide(db, going[0]!.actor, { gameweekId: gameweek.id, playersPerSide: 6 }, beforeLock),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(
+        setPlayersPerSide(db, organizer.actor, { gameweekId: gameweek.id, playersPerSide: 6 }, kickoff),
+      ).rejects.toBeInstanceOf(TeamsLockedError);
     }));
 });

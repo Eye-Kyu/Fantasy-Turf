@@ -14,3 +14,11 @@ export type EventType = (typeof EVENT_TYPES)[number];
 export const REACTIONS = ["FIRE", "GOAT", "CLAP", "LAUGH", "SHOCK"] as const;
 
 export type Reaction = (typeof REACTIONS)[number];
+
+/**
+ * Fantasy chips, each playable once per season and one per gameweek (see src/lib/fantasy.ts
+ * for what each does). The `fantasy_chip` enum is built from this list.
+ */
+export const CHIPS = ["TRIPLE_CAPTAIN", "BENCH_BOOST", "FREE_HIT"] as const;
+
+export type Chip = (typeof CHIPS)[number];

@@ -1,8 +1,8 @@
 "use server";
 
 import { getDb } from "@/db/client";
-import { addMatchSchema, assignPlayerSchema, deleteMatchSchema, unassignPlayerSchema } from "@/lib/schemas";
-import { assignPlayer, createMatch, deleteMatch, unassignPlayer } from "@/server/teams";
+import { addMatchSchema, assignPlayerSchema, deleteMatchSchema, formatSchema, unassignPlayerSchema } from "@/lib/schemas";
+import { assignPlayer, createMatch, deleteMatch, setPlayersPerSide, unassignPlayer } from "@/server/teams";
 import { runFormAction } from "../../../action-helper";
 
 const page = (input: { gameweekId: string }) => `/gameweeks/${input.gameweekId}/teams`;
@@ -21,4 +21,8 @@ export async function assignPlayerAction(formData: FormData): Promise<void> {
 
 export async function unassignPlayerAction(formData: FormData): Promise<void> {
   await runFormAction(formData, { schema: unassignPlayerSchema, page, notice: "teams", change: (actor, i) => unassignPlayer(getDb(), actor, i) });
+}
+
+export async function formatAction(formData: FormData): Promise<void> {
+  await runFormAction(formData, { schema: formatSchema, page, notice: "format", change: (actor, i) => setPlayersPerSide(getDb(), actor, i) });
 }

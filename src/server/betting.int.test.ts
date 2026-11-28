@@ -7,7 +7,7 @@ import { goalInput, playTime, setupMatch as setup } from "./match-test-utils";
 import { lockGameweek, reconcileMatch, recordEvent } from "./scoring";
 import { makeUser, withRollback } from "./test-utils";
 
-const betting = new Date("2026-11-28T11:00:00Z"); // after the lock (10:00Z), before kick-off (13:00Z)
+const betting = new Date("2099-11-28T11:00:00Z"); // after the lock (10:00Z), before kick-off (13:00Z)
 
 describe("betting", () => {
   it("pools stakes, pays winners and refunds one-sided pools when the gameweek locks", () =>
@@ -56,8 +56,8 @@ describe("betting", () => {
       const bet = (actor = x.actor, over: object = {}, when = betting) =>
         placeBet(db, actor, { matchId: s.matchId, type: "MATCH_WINNER", pickId: s.teamA, stake: 10, ...over }, when);
 
-      await expect(bet(x.actor, {}, new Date("2026-11-28T09:00:00Z"))).rejects.toMatchObject({ code: "closed" }); // teams not locked
-      await expect(bet(x.actor, {}, new Date("2026-11-28T13:30:00Z"))).rejects.toMatchObject({ code: "closed" }); // after kick-off
+      await expect(bet(x.actor, {}, new Date("2099-11-28T09:00:00Z"))).rejects.toMatchObject({ code: "closed" }); // teams not locked
+      await expect(bet(x.actor, {}, new Date("2099-11-28T13:30:00Z"))).rejects.toMatchObject({ code: "closed" }); // after kick-off
       await expect(bet(s.a1.actor)).rejects.toMatchObject({ code: "own-match" });
       await expect(bet(s.scorer.actor)).rejects.toMatchObject({ code: "own-match" });
       await expect(bet(x.actor, { stake: 0 })).rejects.toMatchObject({ code: "stake" });

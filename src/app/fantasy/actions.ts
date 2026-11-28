@@ -1,8 +1,9 @@
 "use server";
 
 import { getDb } from "@/db/client";
-import { lineupSchema, squadSchema, transferSchema } from "@/lib/schemas";
-import { createSquad, setLineup, transferPlayer } from "@/server/fantasy";
+import { addPlayerSchema, cancelChipSchema, freeHitSwapSchema, lineupSchema, playChipSchema, squadSchema, transferSchema } from "@/lib/schemas";
+import { cancelChip, freeHitSwap, playChip } from "@/server/chips";
+import { addPlayer, createSquad, setLineup, transferPlayer } from "@/server/fantasy";
 import { runFormAction } from "../action-helper";
 
 const page = () => "/fantasy";
@@ -17,4 +18,20 @@ export async function setLineupAction(formData: FormData): Promise<void> {
 
 export async function transferAction(formData: FormData): Promise<void> {
   await runFormAction(formData, { schema: transferSchema, page, invalidPage: "/fantasy", notice: "transfer", change: (actor, i) => transferPlayer(getDb(), actor, i) });
+}
+
+export async function addPlayerAction(formData: FormData): Promise<void> {
+  await runFormAction(formData, { schema: addPlayerSchema, page, invalidPage: "/fantasy", notice: "player-added", change: (actor, i) => addPlayer(getDb(), actor, i) });
+}
+
+export async function playChipAction(formData: FormData): Promise<void> {
+  await runFormAction(formData, { schema: playChipSchema, page, invalidPage: "/fantasy", notice: "chip", change: (actor, i) => playChip(getDb(), actor, i) });
+}
+
+export async function cancelChipAction(formData: FormData): Promise<void> {
+  await runFormAction(formData, { schema: cancelChipSchema, page, invalidPage: "/fantasy", notice: "chip-cancelled", change: (actor, i) => cancelChip(getDb(), actor, i) });
+}
+
+export async function freeHitSwapAction(formData: FormData): Promise<void> {
+  await runFormAction(formData, { schema: freeHitSwapSchema, page, invalidPage: "/fantasy", notice: "free-hit-swap", change: (actor, i) => freeHitSwap(getDb(), actor, i) });
 }

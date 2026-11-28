@@ -24,13 +24,15 @@ import { registerAccount } from "../src/server/accounts";
 import type { Actor } from "../src/server/actor";
 import { placeBet } from "../src/server/betting";
 import { confirmAttendance, createGameweek, createSeason, setRsvp } from "../src/server/calendar";
+import { SQUAD } from "../src/lib/constants";
+import { freeHitSwap, playChip } from "../src/server/chips";
 import { createSquad, getSquad, setLineup, transferPlayer } from "../src/server/fantasy";
 import { getFantasyLeaderboard } from "../src/server/fantasy-points";
 import { issueFine, listViolations, seedDefaultViolations } from "../src/server/fines";
 import { createInvite } from "../src/server/invites";
 import { createTrait, listTraits, setPlayerTraits, updateOwnProfile } from "../src/server/players";
 import { claimScoring, lockGameweek, reconcileMatch, recordEvent, setManOfTheMatch } from "../src/server/scoring";
-import { assignPlayer, createMatch } from "../src/server/teams";
+import { assignPlayer, createMatch, setPlayersPerSide } from "../src/server/teams";
 
 const DEMO_DB_NAME = "street_football_demo"; // keep in sync with scripts/demo-dev.mjs
 const DEMO_PASSWORD = "turf-demo-2026";
@@ -267,32 +269,58 @@ async function seed(db: Db): Promise<void> {
   const gameweekIds: string[] = [];
   for (const kickoffAt of kickoffs) gameweekIds.push((await createGameweek(db, admin, { seasonId: season.id, kickoffAt })).id);
 
+  // Each gameweek's format follows the teams the organizer will sort (5- or 6-a-side),
+  // announced four days ahead so lineups start the right number of players.
+  const formats = [...PLAYED, TODAY].map((week) => Math.max(week.teamA.length, week.teamB.length));
+  for (const [g, playersPerSide] of formats.entries()) {
+    await setPlayersPerSide(db, admin, { gameweekId: gameweekIds[g]!, playersPerSide }, at(kickoffs[g]!, -4 * DAY));
+  }
+
   // Fantasy squads, built three days before gameweek 1. Prices all start at 8.0M, so any
-  // six fit the 50M budget.
+  // eight fit the 67M budget.
   const squadBuilt = at(kickoffs[0]!, -3 * DAY);
   for (let i = 0; i < PEOPLE.length; i++) {
     const picks: number[] = [13];
     for (const step of [1, 2, 5, 7, 11, 3, 4, 6, 8, 9, 10, 12]) {
       const p = (i + step) % PEOPLE.length;
       if (!picks.includes(p)) picks.push(p);
-      if (picks.length === 6) break;
+      if (picks.length === SQUAD.SIZE) break;
     }
     await createSquad(db, actors[i]!, { seasonId: season.id, playerIds: picks.map((p) => playerIds[p]!) }, squadBuilt);
     // A squad only scores gameweeks that locked after it existed.
     await db.update(fantasySquads).set({ createdAt: squadBuilt }).where(eq(fantasySquads.userId, actors[i]!.userId));
   }
 
-  /** Everyone sets a lineup: top four by rating start, best-rated starter captains. */
+  /** Everyone sets a lineup: the best-rated start (as many as the format), best-rated starter captains. */
   async function setLineups(gameweekIndex: number, when: Date) {
     for (let i = 0; i < PEOPLE.length; i++) {
       if ((i + gameweekIndex) % 4 === 0) continue; // some managers never touch it (lineup carries over)
       const squad = await getSquad(db, actors[i]!.userId, season.id);
       if (!squad) continue;
       const ranked = [...squad.players].sort((a, b) => b.rating - a.rating || b.price - a.price);
-      const starters = ranked.slice(0, 4).map((p) => p.id);
+      const starters = ranked.slice(0, formats[gameweekIndex]).map((p) => p.id);
       const captain = starters[(i + gameweekIndex) % 3 === 0 ? 1 : 0]!;
-      await setLineup(db, actors[i]!, { gameweekId: gameweekIds[gameweekIndex]!, starterIds: starters, benchIds: ranked.slice(4).map((p) => p.id), captainId: captain }, when);
+      await setLineup(db, actors[i]!, { gameweekId: gameweekIds[gameweekIndex]!, starterIds: starters, benchIds: ranked.slice(formats[gameweekIndex]).map((p) => p.id), captainId: captain }, when);
     }
+  }
+
+  /**
+   * A few managers play chips: Triple Captain in gameweek 2, Bench Boost and a Free Hit
+   * (swapping their cheapest player for the dearest anyone can afford) in gameweek 3.
+   */
+  async function playChips(gameweekIndex: number, when: Date) {
+    const gameweekId = gameweekIds[gameweekIndex]!;
+    if (gameweekIndex === 1) await playChip(db, actors[0]!, { gameweekId, chip: "TRIPLE_CAPTAIN" }, when);
+    if (gameweekIndex !== 2) return;
+    await playChip(db, actors[3]!, { gameweekId, chip: "BENCH_BOOST" }, when);
+    await playChip(db, actors[7]!, { gameweekId, chip: "FREE_HIT" }, when);
+    const squad = (await getSquad(db, actors[7]!.userId, season.id))!;
+    const cheapest = [...squad.players].sort((a, b) => a.price - b.price)[0]!;
+    const market = await db.select({ id: players.id, price: players.price }).from(players);
+    const target = market
+      .filter((p) => !squad.players.some((s) => s.id === p.id) && Number(p.price) <= cheapest.price + squad.bank)
+      .sort((a, b) => Number(b.price) - Number(a.price))[0];
+    if (target) await freeHitSwap(db, actors[7]!, { gameweekId, playerOutId: cheapest.id, playerInId: target.id }, when);
   }
 
   /** A few managers use their transfer: sell the weakest, buy the best they can afford. */
@@ -344,6 +372,7 @@ async function seed(db: Db): Promise<void> {
     const gameweekId = gameweekIds[g]!;
     if (g > 0) await makeTransfers(g === 1 ? [2, 6, 10] : [3, 8, 12, 14], at(kickoffAt, -3 * DAY));
     await setLineups(g, at(kickoffAt, -26 * HOUR));
+    await playChips(g, at(kickoffAt, -25 * HOUR));
     const { matchId, teamId } = await prepareMatch(g, week);
     await placeBets(week.bets, matchId, teamId, at(kickoffAt, -90 * 60 * 1000));
 

@@ -70,6 +70,17 @@ export class TeamsLockedError extends Error {
   }
 }
 
+/** A game-day team would go over the gameweek's format, or the format below a team's size. */
+export class TeamSizeError extends Error {
+  constructor(
+    readonly code: "team-full" | "format-too-small",
+    message: string,
+  ) {
+    super(message);
+    this.name = "TeamSizeError";
+  }
+}
+
 export class PlayerNotGoingError extends Error {
   constructor() {
     super("Only players who RSVP'd Going can be put on a team");
@@ -115,12 +126,19 @@ export class InvalidFineError extends Error {
 /** Why a fantasy action was refused; the code picks the message shown. */
 export type FantasyErrorCode =
   | "squad-exists"
-  | "squad-invalid" // wrong number of players, duplicates, unknown players, bad lineup
+  | "squad-invalid" // wrong number of players, duplicates, unknown players
+  | "lineup-invalid" // wrong number of starters for the format, players not in the lineup, captain on the bench
+  | "squad-full" // adding a player to a squad that already has SQUAD.SIZE
   | "over-budget"
   | "lineup-locked"
   | "no-gameweek" // no upcoming gameweek to apply it to
   | "transfer-used"
-  | "no-squad";
+  | "no-squad"
+  | "chip-used" // that chip was already played this season
+  | "chip-busy" // another chip is already played this gameweek
+  | "no-chip"
+  | "free-hit-active" // squad changes wait until the Free Hit week is over
+  | "no-free-hit";
 
 export class FantasyError extends Error {
   constructor(

@@ -4,8 +4,17 @@
  */
 import type { EventType } from "@/lib/domain";
 
-/** Fantasy squad shape: 4 starters + 2 bench. */
-export const SQUAD = { STARTERS: 4, BENCH: 2 } as const;
+/**
+ * Players per game-day team. An organizer sets each gameweek's format (4- to 6-a-side)
+ * until the lock; a team may not go over it, and fantasy lineups start that many players.
+ */
+export const PLAYERS_PER_SIDE = { MIN: 4, MAX: 6, DEFAULT: 4 } as const;
+
+/**
+ * Fantasy squad size: enough for the biggest format plus a bench of two, so the bench is
+ * 4 at 4-a-side, 3 at 5-a-side and 2 at 6-a-side.
+ */
+export const SQUAD = { SIZE: PLAYERS_PER_SIDE.MAX + 2 } as const;
 
 /**
  * Transfers allowed per gameweek. Also enforced by the unique constraint on
@@ -13,8 +22,9 @@ export const SQUAD = { STARTERS: 4, BENCH: 2 } as const;
  */
 export const TRANSFERS_PER_GAMEWEEK = 1;
 
-/** The captain's points are multiplied by this. */
+/** The captain's points are multiplied by this; by TRIPLE_CAPTAIN_MULTIPLIER with that chip. */
 export const CAPTAIN_MULTIPLIER = 2;
+export const TRIPLE_CAPTAIN_MULTIPLIER = 3;
 
 /** A team earns the goal-difference bonus once it leads by this many goals. */
 export const GOAL_DIFF_BONUS_THRESHOLD = 2;
@@ -62,8 +72,11 @@ export const MAX_ADJUSTMENT_POINTS = 100;
  */
 export const SOCIAL = { COMMENT_MAX_LENGTH: 280, VOTE_WINDOW_HOURS: 48 } as const;
 
-/** Money in the fantasy game is in millions (M). A squad's total price may not exceed this. */
-export const FANTASY_BUDGET = 50;
+/**
+ * Money in the fantasy game is in millions (M). A squad's total price may not exceed this.
+ * It was 50M for 6 players; migration 0013 gave existing squads the extra 17M in the bank.
+ */
+export const FANTASY_BUDGET = 67;
 
 /**
  * Player price follows rating: BASE at BASE_RATING, one more million per

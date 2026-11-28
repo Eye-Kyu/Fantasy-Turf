@@ -5,9 +5,9 @@ import { claimScoring } from "./scoring";
 import { assignPlayer, createMatch, getGameweekTeams } from "./teams";
 import { makeUser } from "./test-utils";
 
-export const kickoff = new Date("2026-11-28T13:00:00Z"); // lock 10:00Z
-export const early = new Date("2026-11-28T09:00:00Z");
-export const playTime = new Date("2026-11-28T14:00:00Z");
+export const kickoff = new Date("2099-11-28T13:00:00Z"); // lock 10:00Z
+export const early = new Date("2099-11-28T09:00:00Z");
+export const playTime = new Date("2099-11-28T14:00:00Z");
 let eventCounter = 0;
 export const uuid = () => `00000000-0000-4000-8000-${String(++eventCounter).padStart(12, "0")}`;
 
@@ -15,7 +15,7 @@ export const uuid = () => `00000000-0000-4000-8000-${String(++eventCounter).padS
 export async function setupMatch(db: DbExecutor) {
   const organizer = await makeUser(db, "Organizer", "ORGANIZER");
   const scorer = await makeUser(db, "Scorer", "MANAGER");
-  const season = await createSeason(db, organizer.actor, { name: `S${crypto.randomUUID().slice(0, 8)}`, startsOn: "2026-11-01" });
+  const season = await createSeason(db, organizer.actor, { name: `S${crypto.randomUUID().slice(0, 8)}`, startsOn: "2099-11-01" });
   const gameweek = await createGameweek(db, organizer.actor, { seasonId: season.id, kickoffAt: kickoff });
   const [a1, a2, b1, b2] = await Promise.all(["A1", "A2", "B1", "B2"].map((n) => makeUser(db, n, "MANAGER")));
   const squad = [a1!, a2!, b1!, b2!];

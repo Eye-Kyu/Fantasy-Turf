@@ -10,9 +10,15 @@ import { lockGameweek, reconcileMatch, recordEvent } from "./scoring";
 import { makeUser, withRollback } from "./test-utils";
 
 type S = Awaited<ReturnType<typeof setup>>;
-const six = (s: S) => [s.a1, s.a2, s.b1, s.b2, s.scorer, s.organizer].map((p) => p.playerId);
+type Db = Parameters<typeof setup>[0];
 
-async function setPrice(db: Parameters<typeof setup>[0], playerId: string, price: string) {
+/** The match's six people plus two more: a full squad of SQUAD.SIZE (8) at 8.0M each. */
+async function eight(db: Db, s: S) {
+  const extra = await Promise.all(["X1", "X2"].map((n) => makeUser(db, n, "MANAGER")));
+  return [s.a1, s.a2, s.b1, s.b2, s.scorer, s.organizer, ...extra].map((p) => p.playerId);
+}
+
+async function setPrice(db: Db, playerId: string, price: string) {
   await db.update(players).set({ price }).where(eq(players.id, playerId));
 }
 
@@ -21,10 +27,10 @@ describe("fantasy squads", () => {
     withRollback(async (db) => {
       const s = await setup(db);
       const manager = await makeUser(db, "Manager", "MANAGER");
-      await createSquad(db, manager.actor, { seasonId: s.season.id, playerIds: six(s) }, early);
+      await createSquad(db, manager.actor, { seasonId: s.season.id, playerIds: await eight(db, s) }, early);
       const squad = (await getSquad(db, manager.actor.userId, s.season.id))!;
-      expect(squad.players).toHaveLength(6);
-      expect(squad.bank).toBeCloseTo(2, 5); // 50 - 6*8
+      expect(squad.players).toHaveLength(8);
+      expect(squad.bank).toBeCloseTo(3, 5); // 67 - 8*8
       const lineup = await getLineupForDisplay(db, squad, s.gameweek.id);
       expect(lineup.filter((e) => e.slot === "STARTER")).toHaveLength(4);
       expect(lineup.filter((e) => e.isCaptain)).toHaveLength(1);
@@ -34,7 +40,7 @@ describe("fantasy squads", () => {
     withRollback(async (db) => {
       const s = await setup(db);
       const manager = await makeUser(db, "Manager", "MANAGER");
-      const ids = six(s);
+      const ids = await eight(db, s);
       await setPrice(db, ids[0]!, "15.0");
       await setPrice(db, ids[1]!, "15.0");
       await expect(createSquad(db, manager.actor, { seasonId: s.season.id, playerIds: ids }, early)).rejects.toMatchObject({ code: "over-budget" });
@@ -49,15 +55,15 @@ describe("fantasy squads", () => {
     withRollback(async (db) => {
       const s = await setup(db);
       const manager = await makeUser(db, "Manager", "MANAGER");
-      const ids = six(s);
+      const ids = await eight(db, s);
       await createSquad(db, manager.actor, { seasonId: s.season.id, playerIds: ids }, early);
-      const input = { gameweekId: s.gameweek.id, starterIds: ids.slice(0, 4), benchIds: [ids[5]!, ids[4]!], captainId: ids[1]! };
+      const input = { gameweekId: s.gameweek.id, starterIds: ids.slice(0, 4), benchIds: [ids[5]!, ids[4]!, ids[6]!, ids[7]!], captainId: ids[1]! };
       await setLineup(db, manager.actor, input, early);
       const squad = (await getSquad(db, manager.actor.userId, s.season.id))!;
       const lineup = await getLineupForDisplay(db, squad, s.gameweek.id);
       expect(lineup.find((e) => e.isCaptain)?.playerId).toBe(ids[1]);
       expect(lineup.find((e) => e.benchOrder === 1)?.playerId).toBe(ids[5]);
-      await expect(setLineup(db, manager.actor, { ...input, captainId: ids[4]! }, early)).rejects.toMatchObject({ code: "squad-invalid" });
+      await expect(setLineup(db, manager.actor, { ...input, captainId: ids[4]! }, early)).rejects.toMatchObject({ code: "lineup-invalid" });
       await expect(setLineup(db, manager.actor, input, playTime)).rejects.toMatchObject({ code: "lineup-locked" });
     }));
 
@@ -66,12 +72,12 @@ describe("fantasy squads", () => {
       const s = await setup(db);
       const manager = await makeUser(db, "Manager", "MANAGER");
       const outsider = await makeUser(db, "Outsider", "MANAGER");
-      const ids = six(s);
+      const ids = await eight(db, s);
       await createSquad(db, manager.actor, { seasonId: s.season.id, playerIds: ids }, early);
       await setPrice(db, outsider.playerId, "10.0");
       await transferPlayer(db, manager.actor, { seasonId: s.season.id, playerOutId: ids[0]!, playerInId: outsider.playerId }, early);
       const squad = (await getSquad(db, manager.actor.userId, s.season.id))!;
-      expect(squad.bank).toBeCloseTo(0, 5); // 2 + 8 - 10
+      expect(squad.bank).toBeCloseTo(1, 5); // 3 + 8 - 10
       const lineup = await getLineupForDisplay(db, squad, s.gameweek.id);
       expect(lineup.find((e) => e.playerId === outsider.playerId)).toBeDefined();
       expect(lineup.find((e) => e.playerId === ids[0])).toBeUndefined();
@@ -85,7 +91,7 @@ describe("fantasy squads", () => {
       const s = await setup(db);
       const manager = await makeUser(db, "Manager", "MANAGER");
       const outsider = await makeUser(db, "Outsider", "MANAGER");
-      await createSquad(db, manager.actor, { seasonId: s.season.id, playerIds: six(s) }, early);
+      await createSquad(db, manager.actor, { seasonId: s.season.id, playerIds: await eight(db, s) }, early);
       await setPrice(db, outsider.playerId, "15.0");
       await expect(
         transferPlayer(db, manager.actor, { seasonId: s.season.id, playerOutId: s.a1.playerId, playerInId: outsider.playerId }, early),
@@ -96,9 +102,9 @@ describe("fantasy squads", () => {
     withRollback(async (db) => {
       const s = await setup(db);
       const manager = await makeUser(db, "Manager", "MANAGER");
-      const ids = six(s);
+      const ids = await eight(db, s);
       await createSquad(db, manager.actor, { seasonId: s.season.id, playerIds: ids }, early);
-      await setLineup(db, manager.actor, { gameweekId: s.gameweek.id, starterIds: [s.a1.playerId, s.a2.playerId, s.b1.playerId, s.b2.playerId], benchIds: [s.scorer.playerId, s.organizer.playerId], captainId: s.a1.playerId }, early);
+      await setLineup(db, manager.actor, { gameweekId: s.gameweek.id, starterIds: [s.a1.playerId, s.a2.playerId, s.b1.playerId, s.b2.playerId], benchIds: ids.slice(4), captainId: s.a1.playerId }, early);
       for (const p of [s.a1, s.a2, s.b1, s.b2]) {
         await confirmAttendance(db, s.organizer.actor, { gameweekId: s.gameweek.id, playerId: p.playerId, attended: true });
       }

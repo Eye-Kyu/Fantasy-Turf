@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { can } from "@/lib/auth/permissions";
+import { PLAYERS_PER_SIDE } from "@/lib/constants";
 import { areTeamsLocked, teamsLockAt } from "@/lib/gameweek";
 import { teamsAnnouncementText, whatsappShareUrl } from "@/lib/share";
 import { formatKickoff } from "@/lib/time";
@@ -11,7 +12,9 @@ import { requireUser } from "@/server/current-user";
 import { getGameweekTeams } from "@/server/teams";
 import { GameweekNav, Notices } from "../../../components";
 import { CopyButton } from "./copy-button";
-import { addMatchAction, assignPlayerAction, deleteMatchAction, unassignPlayerAction } from "./actions";
+import { addMatchAction, assignPlayerAction, deleteMatchAction, formatAction, unassignPlayerAction } from "./actions";
+
+const FORMATS = Array.from({ length: PLAYERS_PER_SIDE.MAX - PLAYERS_PER_SIDE.MIN + 1 }, (_, i) => PLAYERS_PER_SIDE.MIN + i);
 
 /** A one-button form posting hidden fields to a server action. */
 function ActionButton({
@@ -69,12 +72,25 @@ export default async function TeamsPage({
         <Link href={`/gameweeks/${id}`} className="crumb">Gameweek {gameweek.number}</Link>
         <h1>Teams</h1>
         <p>
-          Kick-off {formatKickoff(gameweek.kickoffAt)}.{" "}
+          {gameweek.playersPerSide}-a-side. Kick-off {formatKickoff(gameweek.kickoffAt)}.{" "}
           {locked ? "Teams are locked." : `Teams lock ${formatKickoff(teamsLockAt(gameweek.kickoffAt))}.`}
         </p>
       </header>
       <GameweekNav gameweekId={id} current="/teams" />
       <Notices error={error} saved={saved} />
+
+      {canEdit && (
+        <form action={formatAction} className="card row-actions" aria-label="Format">
+          <input type="hidden" name="gameweekId" value={id} />
+          <label>Format
+            <select name="playersPerSide" defaultValue={gameweek.playersPerSide}>
+              {FORMATS.map((n) => <option key={n} value={n}>{n}-a-side</option>)}
+            </select>
+          </label>
+          <button type="submit" className="small ghost">Save format</button>
+          <span className="meta">Caps each team and sets how many players fantasy lineups start this week.</span>
+        </form>
+      )}
 
       {matches.length === 0 && <div className="empty"><p>No matches set up yet.</p></div>}
 
@@ -87,7 +103,10 @@ export default async function TeamsPage({
           <div className="teams">
             {match.teams.map((team) => (
               <div key={team.id} className="team-col">
-                <h3>{team.name} <span className="meta">{team.players.length} players</span></h3>
+                <h3>
+                  {team.name} <span className="meta">{team.players.length}/{gameweek.playersPerSide}</span>
+                  {team.players.length > 0 && team.players.length < gameweek.playersPerSide && <span className="status">Short</span>}
+                </h3>
                 <ul className="plain">
                   {team.players.length === 0 && <li className="muted">No players yet</li>}
                   {team.players.map((player) => (
@@ -96,7 +115,7 @@ export default async function TeamsPage({
                       {canEdit && (
                         <span className="row-actions">
                           {match.teams
-                            .filter((other) => other.id !== team.id)
+                            .filter((other) => other.id !== team.id && other.players.length < gameweek.playersPerSide)
                             .map((other) => (
                               <ActionButton
                                 key={other.id}
@@ -127,7 +146,7 @@ export default async function TeamsPage({
                 <span>{player.displayName}</span>
                 {canEdit && (
                   <span className="row-actions">
-                    {match.teams.map((team) => (
+                    {match.teams.filter((team) => team.players.length < gameweek.playersPerSide).map((team) => (
                       <ActionButton
                         key={team.id}
                         action={assignPlayerAction}

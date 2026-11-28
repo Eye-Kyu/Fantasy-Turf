@@ -1,15 +1,16 @@
 /**
  * Manual sorting of the players who are going into game-day teams, match by match.
  * Organizers only, and only until the lock (3 hours before kick-off). The database
- * already guarantees one team per player per match; this adds who may sort, when, and
- * that only players who RSVP'd Going are picked.
+ * already guarantees one team per player per match; this adds who may sort, when, that
+ * only players who RSVP'd Going are picked, and that no team goes over the gameweek's
+ * format (playersPerSide). A team under it is allowed: people drop out.
  */
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import { attendances, gameDayTeamPlayers, gameDayTeams, gameweeks, matches, players } from "@/db/schema";
 import { areTeamsLocked } from "@/lib/gameweek";
 import { type Actor, assertCan } from "./actor";
-import { NotFoundError, PlayerNotGoingError, TeamsLockedError } from "./errors";
+import { NotFoundError, PlayerNotGoingError, TeamSizeError, TeamsLockedError } from "./errors";
 
 const DEFAULT_TEAM_NAMES = ["Team A", "Team B"] as const;
 
@@ -28,7 +29,7 @@ async function loadGameweek(db: DbExecutor, gameweekId: string) {
 /** The match and its gameweek's kick-off, for rules that depend on the lock. */
 async function loadMatch(db: DbExecutor, matchId: string) {
   const [row] = await db
-    .select({ id: matches.id, gameweekId: matches.gameweekId, kickoffAt: gameweeks.kickoffAt })
+    .select({ id: matches.id, gameweekId: matches.gameweekId, kickoffAt: gameweeks.kickoffAt, playersPerSide: gameweeks.playersPerSide })
     .from(matches)
     .innerJoin(gameweeks, eq(gameweeks.id, matches.gameweekId))
     .where(eq(matches.id, matchId));
@@ -66,6 +67,7 @@ export async function deleteMatch(db: DbExecutor, actor: Actor, matchId: string,
  * match.
  *
  * @throws PlayerNotGoingError unless the player RSVP'd Going.
+ * @throws TeamSizeError if the team already has the gameweek's playersPerSide.
  */
 export async function assignPlayer(
   db: DbExecutor,
@@ -93,6 +95,12 @@ export async function assignPlayer(
     );
   if (!going) throw new PlayerNotGoingError();
 
+  const [{ size }] = (await db
+    .select({ size: sql<number>`count(*)::int` })
+    .from(gameDayTeamPlayers)
+    .where(and(eq(gameDayTeamPlayers.gameDayTeamId, input.teamId), sql`${gameDayTeamPlayers.playerId} <> ${input.playerId}`))) as [{ size: number }];
+  if (size >= match.playersPerSide) throw new TeamSizeError("team-full", `This gameweek is ${match.playersPerSide}-a-side and that team is full`);
+
   await db
     .insert(gameDayTeamPlayers)
     .values({ gameDayTeamId: input.teamId, playerId: input.playerId, matchId: team.matchId })
@@ -100,6 +108,36 @@ export async function assignPlayer(
       target: [gameDayTeamPlayers.matchId, gameDayTeamPlayers.playerId],
       set: { gameDayTeamId: input.teamId },
     });
+}
+
+/**
+ * Sets the gameweek's format: how many players each game-day team may have, and how many
+ * every fantasy lineup starts (lineups are refitted when read, see fitLineup). Organizers,
+ * until the lock. The 4-6 range is checked by the form schema and the database.
+ *
+ * @throws TeamSizeError if a team already has more players than the new format.
+ */
+export async function setPlayersPerSide(
+  db: DbExecutor,
+  actor: Actor,
+  input: { gameweekId: string; playersPerSide: number },
+  now = new Date(),
+): Promise<void> {
+  const gameweek = await loadGameweek(db, input.gameweekId);
+  assertCanSort(actor, gameweek.kickoffAt, now);
+
+  const [largest] = await db
+    .select({ size: sql<number>`count(*)::int` })
+    .from(gameDayTeamPlayers)
+    .innerJoin(matches, eq(matches.id, gameDayTeamPlayers.matchId))
+    .where(eq(matches.gameweekId, input.gameweekId))
+    .groupBy(gameDayTeamPlayers.gameDayTeamId)
+    .orderBy(sql`count(*) desc`)
+    .limit(1);
+  if (largest && largest.size > input.playersPerSide) {
+    throw new TeamSizeError("format-too-small", `A team already has ${largest.size} players; move some off first`);
+  }
+  await db.update(gameweeks).set({ playersPerSide: input.playersPerSide }).where(eq(gameweeks.id, input.gameweekId));
 }
 
 /** Takes a player off whichever team they are on in this match. */

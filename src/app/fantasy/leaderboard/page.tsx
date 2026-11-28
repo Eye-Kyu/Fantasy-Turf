@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getDb } from "@/db/client";
 import { requireUser } from "@/server/current-user";
+import { CHIP_INFO } from "@/lib/fantasy";
 import { getCurrentSeason } from "@/server/fantasy";
 import { getFantasyLeaderboard } from "@/server/fantasy-points";
 
@@ -27,7 +28,7 @@ export default async function FantasyLeaderboardPage() {
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.squadId} className={r.userId === user.userId ? "me" : undefined}>
-                  <td className="rank">{i + 1}</td><td className="wrap"><Link href={`/fantasy/squads/${r.squadId}`}><strong>{r.manager}</strong></Link></td><td>{r.lastGameweek ?? "–"}</td><td className="total">{r.total}</td>
+                  <td className="rank">{i + 1}</td><td className="wrap"><Link href={`/fantasy/squads/${r.squadId}`}><strong>{r.manager}</strong></Link></td><td>{r.lastGameweek ?? "–"}{r.lastChip && <span className="meta"> {CHIP_INFO[r.lastChip].name}</span>}</td><td className="total">{r.total}</td>
                 </tr>
               ))}
             </tbody>

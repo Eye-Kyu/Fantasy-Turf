@@ -9,7 +9,7 @@ import type { ZodType } from "zod";
 import type { Actor } from "@/server/actor";
 import { requireUser, toActor } from "@/server/current-user";
 import {
-  BettingError, FantasyError, ForbiddenError, InvalidFineError, NotFoundError, PlayerNotGoingError, ScoringError, SocialError, TeamsLockedError,
+  BettingError, FantasyError, ForbiddenError, InvalidFineError, NotFoundError, PlayerNotGoingError, ScoringError, SocialError, TeamSizeError, TeamsLockedError,
   ViolationExistsError,
 } from "@/server/errors";
 import { revalidatePath } from "next/cache";
@@ -20,6 +20,7 @@ function errorCode(error: unknown): string | null {
   if (error instanceof ScoringError) return `score-${error.code}`;
   if (error instanceof TeamsLockedError) return "teams-locked";
   if (error instanceof PlayerNotGoingError) return "not-going";
+  if (error instanceof TeamSizeError) return error.code;
   if (error instanceof InvalidFineError) return "fine-invalid";
   if (error instanceof ViolationExistsError) return "violation-exists";
   if (error instanceof BettingError) return `bet-${error.code}`;

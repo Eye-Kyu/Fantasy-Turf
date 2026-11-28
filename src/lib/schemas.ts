@@ -4,8 +4,8 @@
  */
 import { z } from "zod";
 import { normalizePhone } from "./phone";
-import { MAX_ADJUSTMENT_POINTS, MAX_FINE_POINTS, SOCIAL } from "./constants";
-import { EVENT_TYPES, REACTIONS } from "./domain";
+import { MAX_ADJUSTMENT_POINTS, MAX_FINE_POINTS, PLAYERS_PER_SIDE, SOCIAL, SQUAD } from "./constants";
+import { CHIPS, EVENT_TYPES, REACTIONS } from "./domain";
 import { parseNairobiDateTime } from "./time";
 
 const email = z.string().trim().toLowerCase().pipe(z.email());
@@ -81,6 +81,10 @@ export const addMatchSchema = z.object({ gameweekId: z.uuid() });
 export const deleteMatchSchema = z.object({ gameweekId: z.uuid(), matchId: z.uuid() });
 export const assignPlayerSchema = z.object({ gameweekId: z.uuid(), teamId: z.uuid(), playerId: z.uuid() });
 export const unassignPlayerSchema = z.object({ gameweekId: z.uuid(), matchId: z.uuid(), playerId: z.uuid() });
+export const formatSchema = z.object({
+  gameweekId: z.uuid(),
+  playersPerSide: z.coerce.number().int().min(PLAYERS_PER_SIDE.MIN).max(PLAYERS_PER_SIDE.MAX),
+});
 
 /** A phone's queued scoring operations. Team ids from the phone are display-only; the server uses its own. */
 export const scoringOpsSchema = z.object({
@@ -152,12 +156,13 @@ export const voidAdjustmentSchema = z.object({ adjustmentId: z.uuid() });
 
 export const squadSchema = z.object({
   seasonId: z.uuid(),
-  playerIds: z.preprocess(asArray, z.array(z.uuid()).length(6)),
+  playerIds: z.preprocess(asArray, z.array(z.uuid()).length(SQUAD.SIZE)),
 });
 
 /**
- * The lineup form has one `slot_<playerId>` field per squad player (starter, bench1 or
- * bench2) and a captain; it becomes starter ids plus the bench in order.
+ * The lineup form has one `slot_<playerId>` field per lineup player ("starter", or
+ * "bench1", "bench2", ... for the bench order) and a captain; it becomes starter ids plus
+ * the bench in order. How many may start is checked by setLineup against the format.
  */
 export const lineupSchema = z
   .object({ gameweekId: z.uuid(), captainId: z.uuid() })
@@ -169,19 +174,29 @@ export const lineupSchema = z
       if (!key.startsWith("slot_")) continue;
       const playerId = key.slice("slot_".length);
       if (!z.uuid().safeParse(playerId).success) continue;
+      const order = /^bench([1-9])$/.exec(value)?.[1];
       if (value === "starter") starterIds.push(playerId);
-      else if (value === "bench1") bench[0] = playerId;
-      else if (value === "bench2") bench[1] = playerId;
-      else ctx.addIssue({ code: "custom", message: "Unknown slot" });
+      else if (order && !bench[Number(order) - 1]) bench[Number(order) - 1] = playerId;
+      else ctx.addIssue({ code: "custom", message: "Unknown or repeated slot" });
     }
-    if (!bench[0] || !bench[1]) {
-      ctx.addIssue({ code: "custom", message: "Pick a first and second substitute" });
+    // Sub 1, Sub 2, ... each used once with no gaps.
+    const benchIds = [...bench];
+    if (benchIds.some((id) => !id)) {
+      ctx.addIssue({ code: "custom", message: "Number the substitutes 1, 2, 3 without gaps" });
       return z.NEVER;
     }
-    return { gameweekId: form.gameweekId, captainId: form.captainId, starterIds, benchIds: [bench[0], bench[1]] };
+    return { gameweekId: form.gameweekId, captainId: form.captainId, starterIds, benchIds: benchIds as string[] };
   });
 
 export const transferSchema = z.object({ seasonId: z.uuid(), playerOutId: z.uuid(), playerInId: z.uuid() });
+
+export const addPlayerSchema = z.object({ seasonId: z.uuid(), playerId: z.uuid() });
+
+export const playChipSchema = z.object({ gameweekId: z.uuid(), chip: z.enum(CHIPS) });
+
+export const cancelChipSchema = z.object({ gameweekId: z.uuid() });
+
+export const freeHitSwapSchema = z.object({ gameweekId: z.uuid(), playerOutId: z.uuid(), playerInId: z.uuid() });
 
 // --- Betting ---
 

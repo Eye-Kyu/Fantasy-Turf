@@ -50,7 +50,7 @@ describe("corrections after the lock", () => {
       await recordEvent(db, s.scorer.actor, goalInput(s.matchId, s.a1.playerId, g), playTime);
       const x = await makeUser(db, "X", "MANAGER");
       const y = await makeUser(db, "Y", "MANAGER");
-      const betTime = new Date("2026-11-28T11:00:00Z");
+      const betTime = new Date("2099-11-28T11:00:00Z");
       await placeBet(db, x.actor, { matchId: s.matchId, type: "MATCH_WINNER", pickId: s.teamA, stake: 20 }, betTime);
       await placeBet(db, y.actor, { matchId: s.matchId, type: "MATCH_WINNER", pickId: s.teamB, stake: 20 }, betTime);
       await reconcileMatch(db, s.organizer.actor, s.matchId, playTime);

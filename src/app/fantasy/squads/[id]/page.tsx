@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
+import { CHIP_INFO } from "@/lib/fantasy";
 import { requireUser } from "@/server/current-user";
 import { getRevealedSquad } from "@/server/fantasy-points";
 import { Shirt, formation } from "../../../components";
@@ -56,6 +57,7 @@ export default async function SquadPage({
               ))}
             </nav>
           )}
+          {shown.chip && <p className="meta">{CHIP_INFO[shown.chip].name} played this gameweek.</p>}
           <LineupPitch score={shown} />
           {!shown.final && <p className="muted">Provisional: points can still change until the gameweek is locked.</p>}
         </>
@@ -74,10 +76,10 @@ function LineupPitch({ score }: { score: SquadScore }) {
   const card = (p: SquadScore["players"][number], onBench: boolean) => (
     <div key={p.playerId} className={`shirt-card${onBench ? " bench-card" : ""}`}>
       <Shirt />
-      {p.captain && <span className="cap-badge" title="Captain (scores double)">C</span>}
+      {p.captain && <span className="cap-badge" title={`Captain (scores ${score.chip === "TRIPLE_CAPTAIN" ? "triple" : "double"})`}>C</span>}
       <span className="plate">
         <Link href={`/players/${p.playerId}`} className="plate-name">{p.displayName}</Link>
-        <span className="plate-meta">{p.points} pts{p.role === "substitute" ? " · on" : ""}</span>
+        <span className="plate-meta">{p.points} pts{p.role === "substitute" ? " · on" : p.role === "boosted" ? " · boost" : ""}</span>
       </span>
     </div>
   );

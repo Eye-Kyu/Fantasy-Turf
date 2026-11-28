@@ -8,7 +8,7 @@ process).
 
 ## Overview
 
-Players play weekly 4–7-a-side street football on a smaller pitch under house rules
+Players play weekly 4–6-a-side street football on a smaller pitch under house rules
 (no player may enter the D except at the start of their team's possession). Unlike
 FPL, there are **no fixed real-world teams**: the organizer sorts whoever shows up
 into ad hoc teams on game day. The platform supports fantasy squads, live scoring,
@@ -90,7 +90,14 @@ admin can reset organizers and admins.
 Manual. Between the RSVP list and the lock the organizer assigns players to game-day
 teams. There is no automatic balancing and **no trait rules**: how the organizer
 decides is outside the app. The app only enforces: one team per player per match
-(database constraint), only RSVP'd-going players, and no changes after the lock.
+(database constraint), only RSVP'd-going players, no team over the gameweek's format, and
+no changes after the lock.
+
+**Format** (decided): each gameweek is 4-, 5- or 6-a-side (`gameweeks.playersPerSide`,
+default 4, range in `PLAYERS_PER_SIDE`, database check). Organizers set it on the teams page
+until the lock; a team may not go over it, and the format cannot drop below a team's current
+size. A team under the format is allowed (people drop out) and is marked "Short". The format
+also sets how many players every fantasy lineup starts that week.
 
 Each gameweek has one or more **matches** (numbered); each match has its own two
 game-day teams (default names "Team A" / "Team B"), so the same players can be regrouped
@@ -115,9 +122,13 @@ and in ratings they get the Going-but-no-show penalty.
 
 Fantasy squads are fully decoupled from game-day teams.
 
-- **Squad size**: 4 starters + 2 bench (6 total). **Transfer limit**: 1 per gameweek.
+- **Squad size**: 8 (`SQUAD.SIZE`, the largest format plus a bench of two). Each gameweek
+  starts as many players as its format and benches the rest (bench of 4, 3 or 2).
+  **Transfer limit**: 1 per gameweek.
 - **Captain**: one starter per gameweek scores 2x (change at lineup deadline).
-- **Budget 50M** per squad (`FANTASY_BUDGET`). Price = 8.0M at rating 1000, +1M per
+- **Budget 67M** per squad (`FANTASY_BUDGET`; was 50M for 6 players, migration 0013 gave
+  existing squads the extra 17M). Squads with fewer than 8 players fill the empty places
+  from `/fantasy` without using a transfer (`addPlayer`). Price = 8.0M at rating 1000, +1M per
   50 rating, clamped 4-15M; recomputed when a gameweek locks (`src/lib/rating.ts`).
   Transfers sell and buy at current prices; the squad keeps a `bank`.
 - **Rating deltas per gameweek** (`RATING` in constants): goal +10, assist +6, played +4,
@@ -125,10 +136,29 @@ Fantasy squads are fully decoupled from game-day teams.
   other absence -4, each fine point -5; clamped 600-1500. Applied once, inside
   `lockGameweek` (`src/server/ratings.ts`).
 - **Lineups** are per gameweek; the deadline is the team lock. `src/server/fantasy.ts`
-  copies the previous lineup forward for squads that did not touch it. A starter who did
+  copies the previous lineup forward for squads that did not touch it, and creating a
+  lineup first creates any missing earlier ones, so the copy is always of the week before.
+  A lineup is fitted to its gameweek's format whenever it is read (`fitLineup`): extra
+  starters drop to the end of the bench (never the captain), missing ones come up from
+  the bench in order. A starter who did
   not play is replaced by the first bench player who played (`src/lib/fantasy.ts`).
   Fantasy points are computed on demand (`fantasy-points.ts`); the leaderboard counts
   locked gameweeks only. Pages: `/fantasy`, `/fantasy/leaderboard`.
+
+## Chips
+
+FPL-style chips (decided), in `src/server/chips.ts`, scoring in `scoreLineup`:
+
+- **Triple Captain**: the captain scores 3x instead of 2x.
+- **Bench Boost**: every bench player's points count too, so there are no auto-subs that week.
+- **Free Hit**: unlimited swaps for that gameweek only, as long as the lineup costs no more
+  than the squad is worth (roster at today's prices plus the bank). The roster does not
+  change, normal transfers and fill-ups wait until the week is over, and the next gameweek
+  goes back to the squad. Cancelling a Free Hit rebuilds the lineup from the squad.
+
+Each chip once per season and one per gameweek (unique constraints on `fantasy_chips`),
+played on the open gameweek only, and cancellable until the lineup deadline. Wildcard was
+considered and left out. The chip shows on revealed squads and the fantasy leaderboard.
 
 ## Data capture and integrity
 
@@ -258,7 +288,7 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `traits`, `player_traits` | Trait catalog (name, category) and links; editable by super admin only |
 | `player_ratings` | Rating history per player per gameweek |
 | `seasons` | Season grouping; start/end |
-| `gameweeks` | Weekly game day: `kickoffAt` (lock and lineup deadline are derived from it), locked flag |
+| `gameweeks` | Weekly game day: `kickoffAt` (lock and lineup deadline are derived from it), locked flag, format (`playersPerSide`, 4-6) |
 | `attendances` | RSVP status and confirmed-attended flag per player per gameweek |
 | `matches` | Matches within a gameweek |
 | `game_day_teams`, `game_day_team_players` | Ephemeral teams and their members |
@@ -266,9 +296,10 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `event_audit_logs` | Who changed what and when, before/after |
 | `violation_types` | Catalog of fineable violations with default deduction |
 | `fines` | Manual deductions: player, gameweek, violation, points, issuer, void state |
-| `fantasy_squads`, `fantasy_squad_players` | A manager's persistent 6-player roster for a season |
+| `fantasy_squads`, `fantasy_squad_players` | A manager's persistent 8-player roster for a season |
 | `fantasy_lineups`, `fantasy_lineup_players` | Per-gameweek snapshot frozen at the lock: starter/bench slot, bench order, captain, cached points |
 | `transfers` | Transfer history; unique per squad per gameweek enforces the 1-transfer limit |
+| `fantasy_chips` | Chips played: squad, gameweek, chip; unique per squad and chip (once a season) and per squad and gameweek (one at a time) |
 | `bets` | Points-based bets and resolution |
 | `point_adjustments` | Manual season leaderboard points (bonus or penalty) with a reason; voided, never deleted |
 | `match_comments`, `match_reactions` | Banter on a match: short comments (soft-removed) and one reaction of each kind per person |
@@ -366,3 +397,4 @@ in `.env` at it. Never edit an applied migration; change the schema and run
 10. Betting (done)
 11. Follow-ups (done): man of the match (+5), late drop-out (-7), post-lock corrections (`src/server/corrections.ts` re-rates the gameweek and settles bets again after an override, fine, attendance or man of the match change on a locked gameweek), profile pictures, organizer password resets, "teams are set" message
 12. Social (done): banter on matches, player of the week vote, gameweek recap card, revealed squads, season point adjustments (`/admin/adjustments`), name and picture in the masthead
+13. Formats and chips (done): 4- to 6-a-side per gameweek (teams page), 8-player squads with lineups that follow the format, free fill-up for older squads, Triple Captain, Bench Boost and Free Hit
