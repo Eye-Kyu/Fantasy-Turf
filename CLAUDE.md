@@ -33,8 +33,8 @@ minimal: several rules were scoped out for now and are listed under **Deferred**
 | Role | Can do |
 | --- | --- |
 | `SUPER_ADMIN` | Everything an organizer can, plus: **set player traits** (only this role may), manage users and roles |
-| `ORGANIZER` | Sort players into game-day teams (until the lock), confirm attendance, issue and void fines, adjust season points, reconcile matches, remove anyone's match comment |
-| `MANAGER` | Own a fantasy squad, RSVP, view profiles, place bets, comment and react on matches, vote for player of the week |
+| `ORGANIZER` | Sort, rename and copy game-day teams (until the lock), confirm attendance, issue and void fines, decide appeals on fines someone else issued, adjust season points, reconcile matches (including adding a missed event), remove anyone's match comment |
+| `MANAGER` | Own a fantasy squad, RSVP, view profiles, place bets, comment and react on matches, vote for player of the week, appeal their own fines once |
 
 Enforce permissions at the API boundary, never in the UI alone. The rules live in one
 place, `src/lib/auth/permissions.ts` (`can(role, action)`), and every service function
@@ -188,15 +188,13 @@ Integrity rules (managers are also players and bettors, so conflicts exist):
 | Goal | **+2** | Locked |
 | Assist | **+1** | Locked |
 | Team goal-difference bonus | **+1 to every player on the team** | Once per match, when a team leads by 2+ at any point (running score, not full-time) |
-| Clean sheet / low-concede band | + (TBD) | Needed so defenders are worth picking |
-| Save / key tackle | + (TBD) | Needed so defenders are worth picking |
+| Low-concede band | **+2 to every player on the team** | Decided: a side that concedes 2 or fewer in a match (`LOW_CONCEDE`); shows in the points table's Def column |
+| Save / key tackle | **+1** | Decided, so defenders and keepers are worth picking |
 | Man of the match | **+5** | One per match, chosen by an organizer on the match page; only counts if they played |
 | Late drop-out | **−7** | On a team but did not play, counted once the match is reconciled; shows in the points table's Deductions column |
 | Fines | − per fine | Issued manually, see below |
 
-Unset values default to 0 in code and are marked `TODO` against Open Items. Settle the
-defensive values before launch: with only goals/assists/team bonus, defenders are never
-worth picking.
+Every value lives in `src/lib/constants.ts`. Points tables explain each total line by line (tap a name).
 
 ## Fines (manual deductions)
 
@@ -239,8 +237,8 @@ licensing). Built in step 10 with these defaults (all tunable in `BETTING`,
 WhatsApp is where the group lives, but **no paid Business API for now** (decided). Instead
 the app prepares messages for an organizer to paste or open in WhatsApp (`wa.me` links):
 a "teams are set" message on the teams page, a result summary and a PNG result card on
-each match page (`src/lib/share.ts`). Automatic RSVP polls are not built. In-app
-notifications are secondary.
+each match page (`src/lib/share.ts`). Automatic RSVP polls are not built; organizers get an RSVP nudge message to paste instead. In-app
+notifications (the masthead bell, `/notifications`) cover fines, appeals, comments on your matches, a gameweek going final and settled bets.
 
 ## Social features
 
@@ -291,7 +289,7 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `gameweeks` | Weekly game day: `kickoffAt` (lock and lineup deadline are derived from it), locked flag, format (`playersPerSide`, 4-6) |
 | `attendances` | RSVP status and confirmed-attended flag per player per gameweek |
 | `matches` | Matches within a gameweek |
-| `game_day_teams`, `game_day_team_players` | Ephemeral teams and their members |
+| `game_day_teams`, `game_day_team_players` | Ephemeral teams and their members; `side` (1 or 2) fixes a team's kit colour so renaming never reorders it |
 | `match_events` | Goal / assist / save / key tackle; client UUID; voided flag; links assist to goal (DB checks: an assist always has a goal, one live assist per goal) |
 | `event_audit_logs` | Who changed what and when, before/after |
 | `violation_types` | Catalog of fineable violations with default deduction |
@@ -304,6 +302,9 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `point_adjustments` | Manual season leaderboard points (bonus or penalty) with a reason; voided, never deleted |
 | `match_comments`, `match_reactions` | Banter on a match: short comments (soft-removed) and one reaction of each kind per person |
 | `player_of_week_votes` | One player of the week vote per user per gameweek |
+| `attendance_audit_logs` | Organizer changes to someone else's RSVP or attendance: who, when, before and after |
+| `fine_appeals` | One appeal per fine: reason, status (open, upheld, rejected), who decided and their reply |
+| `notifications` | In-app notifications (kind, text, link, read time) shown under the masthead bell |
 
 ## Tech stack (local-first)
 
@@ -336,14 +337,14 @@ schema or code; reinstating them means the changes noted.
 
 ## Open items (confirm before building the dependent feature)
 
-- [ ] Point values: clean sheet band and saves/tackles (man of the match is +5, decided)
+- [x] Point values: saves and tackles +1, low-concede band +2 (conceded 2 or fewer), man of the match +5 (decided)
 - [ ] Rating constants and price mapping are first defaults (step 8); tune after real games
 - [ ] Betting defaults (100 start, +10 weekly, pooled payouts, bets close at kick-off) are my choices; confirm or change after real use
 - [ ] Post-lock corrections re-rate that gameweek and settle bets again, but later gameweeks' stored rating history is not rewritten (only the player's current rating moves by the difference); fantasy points follow automatically
 - [ ] Late RSVP changes by an organizer after the lock do not trigger a re-rate (attendance, fines, events and man of the match do)
-- [ ] Organizer RSVP/attendance changes are not audited yet (add when the audit log is built, step 5)
-- [ ] Scoring screen: assists can only be added right after a goal; add a way to add a missed assist or event during reconciliation?
-- [ ] The cached scoring page stays on the phone after sign-out (it holds that match's roster only); clear it on logout if shared phones are a concern
+- [x] Organizer RSVP/attendance changes are audited (`attendance_audit_logs`, listed on the gameweek page)
+- [x] Organizers add a missed goal, assist, save or tackle while reconciling (`addMissedEvent`)
+- [x] Signing out clears the cached scoring page and roster snapshots; an unsynced queue is kept so no event is lost
 - [ ] Auto-sub bench priority rule when several bench players attended (default: bench order)
 - [ ] Before exposing the site to the public internet: serve over HTTPS (Caddy/Cloudflare Tunnel), add per-IP rate limiting at the proxy, and tighten the CSP with nonces
 - [ ] Phone verification by SMS/WhatsApp OTP is not planned: the invite link already proves the organizer knows the person
@@ -398,3 +399,10 @@ in `.env` at it. Never edit an applied migration; change the schema and run
 11. Follow-ups (done): man of the match (+5), late drop-out (-7), post-lock corrections (`src/server/corrections.ts` re-rates the gameweek and settles bets again after an override, fine, attendance or man of the match change on a locked gameweek), profile pictures, organizer password resets, "teams are set" message
 12. Social (done): banter on matches, player of the week vote, gameweek recap card, revealed squads, season point adjustments (`/admin/adjustments`), name and picture in the masthead
 13. Formats and chips (done): 4- to 6-a-side per gameweek (teams page), 8-player squads with lineups that follow the format, free fill-up for older squads, Triple Captain, Bench Boost and Free Hit
+14. Colour, game day and engagement (done): colour roles (kits, medals, chips, gains and losses, live states) in `tokens.css`;
+    defensive points; game-day checklist, one-pass attendance, RSVP nudge, same-time-next-week (`src/server/gameday.ts`);
+    rename/copy teams with rating totals; notifications (`src/server/notifications.ts`, `/notifications`); fine appeals
+    (`src/server/appeals.ts`); tap-to-swap lineups (`src/app/fantasy/lineup-editor.tsx`) and shirt names (`src/lib/names.ts`);
+    personal gameweek summary, rank movement, head-to-head (`/fantasy/compare`), price movers and form (`src/server/form.ts`);
+    live refresh on match and fantasy pages; pending presses, toasts, micro-animations, offline banner, install button.
+    Drag-and-drop sorting, mini-leagues, Swahili copy and the server-side launch items (HTTPS, rate limits, backups) were left out.
