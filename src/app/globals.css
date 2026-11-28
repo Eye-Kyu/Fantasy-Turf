@@ -74,6 +74,10 @@ h3 { font-size: var(--text-title); line-height: 1.15; }
   font-family: var(--font-display); font-stretch: var(--stretch-display); font-weight: 700;
   font-size: var(--text-xl); line-height: 1; color: var(--color-field-ink); text-decoration: none; white-space: nowrap;
 }
+.crest-photo { object-fit: cover; padding: 0; border: 2px solid var(--color-signal); }
+/* Long names shrink rather than push the account links off a phone screen. */
+.brand { min-width: 0; }
+.brand-name { overflow: hidden; text-overflow: ellipsis; }
 .account { display: flex; align-items: center; gap: var(--space-md); }
 .account form { margin: 0; }
 .account-link { color: var(--color-field-ink); font-size: var(--text-sm); font-weight: 600; text-decoration: none; white-space: nowrap; }
@@ -452,6 +456,16 @@ main > *:nth-child(n + 4) { animation-delay: 180ms; }
 .cap-toggle input:checked + span { background: var(--color-field); color: var(--color-signal); border-color: var(--color-signal); }
 .cap-toggle input:focus-visible + span { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .pitch .cap-toggle input:focus-visible + span, .bench .cap-toggle input:focus-visible + span { outline-color: var(--color-field); }
+
+/* Read-only captain mark on a revealed squad, in the same spot as the toggle. */
+.row-links { display: flex; flex-wrap: wrap; gap: var(--space-md); }
+.cap-badge {
+  position: absolute; top: 0; right: 14px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--color-field); color: var(--color-signal); border: 2px solid var(--color-signal);
+  font-family: var(--font-display); font-weight: 700; font-size: var(--text-sm);
+}
+a.plate-name { text-decoration: none; }
+a.plate-name:hover { text-decoration: underline; }
 
 .lineup-save { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; justify-content: space-between; }
 

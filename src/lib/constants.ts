@@ -53,6 +53,8 @@ export const TEAM_LOCK_HOURS_BEFORE_KICKOFF = 3;
 
 /** Upper bound for one fine's deduction, to catch typos (e.g. 30 instead of 3). */
 export const MAX_FINE_POINTS = 20;
+/** Largest manual season adjustment, either way, per player in one go (see src/server/adjustments.ts). */
+export const MAX_ADJUSTMENT_POINTS = 100;
 
 /** Money in the fantasy game is in millions (M). A squad's total price may not exceed this. */
 export const FANTASY_BUDGET = 50;

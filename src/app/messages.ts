@@ -52,6 +52,8 @@ const NOTICES = {
   rsvp: "RSVP saved.",
   "fine-issued": "Fine issued.",
   "fine-voided": "Fine voided.",
+  adjusted: "Points adjusted.",
+  "adjustment-voided": "Adjustment voided.",
   "violation-saved": "Violation saved.",
   "violations-seeded": "Standard violations loaded.",
   scoring: "You are now the live scorer.",

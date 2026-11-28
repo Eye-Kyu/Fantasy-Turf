@@ -1,7 +1,7 @@
 /** Login sessions in the database. Cookie handling is in current-user.ts. */
 import { eq } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
-import { players, sessions, users } from "@/db/schema";
+import { playerPictures, players, sessions, users } from "@/db/schema";
 import type { UserRole } from "@/lib/auth/roles";
 import { isSessionExpired, sessionExpiry } from "@/lib/auth/session";
 import { generateToken, hashToken } from "@/lib/auth/tokens";
@@ -12,6 +12,10 @@ export interface SessionUser {
   role: UserRole;
   /** The user's player profile (every user has one). */
   playerId: string | null;
+  /** The name on the user's player profile, shown in the masthead. */
+  displayName: string | null;
+  /** When the profile picture last changed (for cache-busting its URL), or null if there is none. */
+  pictureVersion: number | null;
 }
 
 /** Starts a session and returns the token to put in the user's cookie. */
@@ -38,11 +42,14 @@ export async function findSessionUser(
       email: users.email,
       role: users.role,
       playerId: players.id,
+      displayName: players.displayName,
+      pictureUpdatedAt: playerPictures.updatedAt,
       expiresAt: sessions.expiresAt,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .leftJoin(players, eq(players.userId, users.id))
+    .leftJoin(playerPictures, eq(playerPictures.playerId, players.id))
     .where(eq(sessions.tokenHash, tokenHash));
 
   if (!row) return null;
@@ -50,8 +57,8 @@ export async function findSessionUser(
     await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
     return null;
   }
-  const { expiresAt: _expiresAt, ...user } = row;
-  return user;
+  const { expiresAt: _expiresAt, pictureUpdatedAt, ...user } = row;
+  return { ...user, pictureVersion: pictureUpdatedAt ? pictureUpdatedAt.getTime() : null };
 }
 
 /** Ends the session for a token (logout). Unknown tokens are ignored. */

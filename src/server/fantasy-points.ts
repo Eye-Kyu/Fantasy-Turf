@@ -6,6 +6,7 @@
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import { fantasyLineupPlayers, fantasyLineups, fantasySquads, gameweeks, players, users } from "@/db/schema";
+import { areTeamsLocked } from "@/lib/gameweek";
 import { scoreLineup, type LineupMember, type LineupPlayerScore, type PlayerForm } from "@/lib/fantasy";
 import { freezeLineups } from "./fantasy";
 import { getGameweekPoints } from "./points";
@@ -30,6 +31,7 @@ async function lineupMembers(db: DbExecutor, lineupId: string): Promise<LineupMe
 export interface SquadGameweekScore {
   gameweekId: string;
   gameweekName: string;
+  kickoffAt: Date;
   final: boolean;
   total: number;
   players: (LineupPlayerScore & { displayName: string })[];
@@ -38,7 +40,7 @@ export interface SquadGameweekScore {
 /** One squad's score for each gameweek it has a lineup for, oldest first. */
 export async function getSquadScores(db: DbExecutor, squadId: string): Promise<SquadGameweekScore[]> {
   const lineups = await db
-    .select({ id: fantasyLineups.id, gameweekId: gameweeks.id, number: gameweeks.number, lockedAt: gameweeks.lockedAt })
+    .select({ id: fantasyLineups.id, gameweekId: gameweeks.id, number: gameweeks.number, kickoffAt: gameweeks.kickoffAt, lockedAt: gameweeks.lockedAt })
     .from(fantasyLineups)
     .innerJoin(gameweeks, eq(gameweeks.id, fantasyLineups.gameweekId))
     .where(eq(fantasyLineups.squadId, squadId))
@@ -51,12 +53,44 @@ export async function getSquadScores(db: DbExecutor, squadId: string): Promise<S
     scores.push({
       gameweekId: lineup.gameweekId,
       gameweekName: `Gameweek ${lineup.number}`,
+      kickoffAt: lineup.kickoffAt,
       final: lineup.lockedAt !== null,
       total: scored.total,
       players: scored.players.map((p) => ({ ...p, displayName: names.get(p.playerId) ?? "?" })),
     });
   }
   return scores;
+}
+
+export interface RevealedSquad {
+  squadId: string;
+  userId: string;
+  manager: string;
+  /** Only gameweeks whose lineup deadline has passed, oldest first. */
+  scores: SquadGameweekScore[];
+}
+
+/**
+ * Another manager's squad as anyone may see it: the lineups of gameweeks whose deadline
+ * (the team lock) has passed, never the one still open, so nobody can copy picks before
+ * the deadline. Lineups that were never saved are frozen first so they show up.
+ * Returns null for an unknown squad.
+ */
+export async function getRevealedSquad(db: DbExecutor, squadId: string, now = new Date()): Promise<RevealedSquad | null> {
+  const [squad] = await db
+    .select({ id: fantasySquads.id, userId: fantasySquads.userId, seasonId: fantasySquads.seasonId, email: users.email, displayName: players.displayName })
+    .from(fantasySquads)
+    .innerJoin(users, eq(users.id, fantasySquads.userId))
+    .leftJoin(players, eq(players.userId, users.id))
+    .where(eq(fantasySquads.id, squadId));
+  if (!squad) return null;
+
+  const seasonGameweeks = await db.select({ id: gameweeks.id, kickoffAt: gameweeks.kickoffAt }).from(gameweeks).where(eq(gameweeks.seasonId, squad.seasonId));
+  for (const gameweek of seasonGameweeks) {
+    if (areTeamsLocked(gameweek.kickoffAt, now)) await freezeLineups(db, gameweek.id);
+  }
+  const scores = (await getSquadScores(db, squadId)).filter((s) => areTeamsLocked(s.kickoffAt, now));
+  return { squadId: squad.id, userId: squad.userId, manager: squad.displayName ?? squad.email, scores };
 }
 
 export interface FantasyStanding {

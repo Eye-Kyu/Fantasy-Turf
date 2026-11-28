@@ -6,18 +6,10 @@ import { formatKickoff } from "@/lib/time";
 import { requireUser } from "@/server/current-user";
 import { getCurrentSeason, getLineupForDisplay, getOpenGameweek, getSquad, hasTransferFor, listMarket } from "@/server/fantasy";
 import { getSquadScores } from "@/server/fantasy-points";
-import { Notices, Shirt } from "../components";
+import { Notices, Shirt, formation } from "../components";
 import { createSquadAction, setLineupAction, transferAction } from "./actions";
 
 const money = (value: number) => `${value.toFixed(1)}M`;
-
-/** Pitch rows for the starters: a 1-2-1 diamond for four, otherwise rows of up to three. */
-function formation<T>(starters: T[]): T[][] {
-  if (starters.length === 4) return [starters.slice(0, 1), starters.slice(1, 3), starters.slice(3)];
-  const rows: T[][] = [];
-  for (let i = 0; i < starters.length; i += 3) rows.push(starters.slice(i, i + 3));
-  return rows;
-}
 
 export default async function FantasyPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
   const user = await requireUser();
@@ -108,7 +100,10 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
       <section className="band">
         <div className="section-head">
           <h1>My squad</h1>
-          <Link href="/fantasy/leaderboard">Fantasy leaderboard</Link>
+          <span className="row-links">
+            <Link href={`/fantasy/squads/${squad.id}`}>Past lineups</Link>
+            <Link href="/fantasy/leaderboard">Fantasy leaderboard</Link>
+          </span>
         </div>
         <dl className="band-figures">
           {latest && (

@@ -12,6 +12,7 @@ export type Action =
   | "sortTeams"
   | "confirmAttendance"
   | "issueFines"
+  | "adjustPoints"
   | "manageViolations"
   | "reconcileMatches"
   | "inviteUsers"
@@ -24,6 +25,7 @@ const ORGANIZER_ACTIONS: readonly Action[] = [
   "sortTeams",
   "confirmAttendance",
   "issueFines",
+  "adjustPoints",
   "manageViolations",
   "reconcileMatches",
   "inviteUsers",

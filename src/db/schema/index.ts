@@ -7,5 +7,6 @@ export * from "./people";
 export * from "./calendar";
 export * from "./matches";
 export * from "./fines";
+export * from "./adjustments";
 export * from "./fantasy";
 export * from "./betting";

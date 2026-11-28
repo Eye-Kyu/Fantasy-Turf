@@ -26,6 +26,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const user = await getCurrentUser();
   const admin: NavItem[] = [];
   if (user && can(user.role, "manageCalendar")) admin.push({ href: "/admin/calendar", label: "Calendar" });
+  if (user && can(user.role, "adjustPoints")) admin.push({ href: "/admin/adjustments", label: "Points" });
   if (user && can(user.role, "manageViolations")) admin.push({ href: "/admin/violations", label: "Violations" });
   if (user && can(user.role, "inviteUsers")) admin.push({ href: "/admin/invites", label: "Invites" });
   if (user && can(user.role, "resetPasswords")) admin.push({ href: "/admin/resets", label: "Resets" });
@@ -37,10 +38,23 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <header className="masthead">
           <nav className="masthead-inner">
             <div className="masthead-top">
-              <Link href="/" className="brand" aria-label="Turf Gong, home">
-                <span className="crest" aria-hidden="true">TG</span>
-                <span>Turf Gong</span>
-              </Link>
+              {user?.displayName ? (
+                // Signed in, the masthead greets the player rather than naming the app.
+                <Link href="/" className="brand" aria-label={`${user.displayName}, home`}>
+                  {user.pictureVersion !== null && user.playerId ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={`/api/players/${user.playerId}/picture?v=${user.pictureVersion}`} alt="" width={36} height={36} className="crest crest-photo" />
+                  ) : (
+                    <span className="crest" aria-hidden="true">{user.displayName.slice(0, 1).toUpperCase()}</span>
+                  )}
+                  <span className="brand-name">{user.displayName}</span>
+                </Link>
+              ) : (
+                <Link href="/" className="brand" aria-label="Turf Gong, home">
+                  <span className="crest" aria-hidden="true">TG</span>
+                  <span>Turf Gong</span>
+                </Link>
+              )}
               <div className="account">
                 {user ? (
                   <>

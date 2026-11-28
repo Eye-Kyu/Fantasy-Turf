@@ -22,16 +22,22 @@ interface PointsRow {
   bonusPoints: number;
   finePoints: number;
   dropoutPoints: number;
+  adjustmentPoints: number;
   total: number;
 }
 
+/** A points figure with its sign, using a true minus: "+20", "−25", "0". */
+const signed = (points: number) => (points > 0 ? `+${points}` : points < 0 ? `−${-points}` : "0");
+
 /** Points table shared by the gameweek and season pages. */
 export function PointsTable({ rows }: { rows: PointsRow[] }) {
+  // Only season tables can carry adjustments; hide the column when there are none.
+  const adjusted = rows.some((row) => row.adjustmentPoints !== 0);
   return (
     <div className="table-wrap">
       <table>
         <thead>
-          <tr><th title="Position">Pos</th><th>Player</th><th title="Matches played">MP</th><th title="Goals">G</th><th title="Assists">A</th><th title="Team bonus">Bonus</th><th title="Fines and late drop-outs">Deductions</th><th>Pts</th></tr>
+          <tr><th title="Position">Pos</th><th>Player</th><th title="Matches played">MP</th><th title="Goals">G</th><th title="Assists">A</th><th title="Team bonus">Bonus</th><th title="Fines and late drop-outs">Deductions</th>{adjusted && <th title="Points added or taken away by an organizer">Adj</th>}<th>Pts</th></tr>
         </thead>
         <tbody>
           {rows.map((row, i) => (
@@ -40,6 +46,7 @@ export function PointsTable({ rows }: { rows: PointsRow[] }) {
               <td><a href={`/players/${row.playerId}`}>{row.displayName}</a></td>
               <td>{row.matchesPlayed}</td><td>{row.goals}</td><td>{row.assists}</td>
               <td>{row.bonusPoints}</td><td title={row.dropoutPoints > 0 ? `includes ${row.dropoutPoints} for a late drop-out` : undefined}>{row.finePoints + row.dropoutPoints > 0 ? `−${row.finePoints + row.dropoutPoints}` : 0}</td>
+              {adjusted && <td>{signed(row.adjustmentPoints)}</td>}
               <td className="total">{row.total}</td>
             </tr>
           ))}
@@ -141,6 +148,14 @@ export function Scoreboard({ teams, score }: { teams: { id: string; name: string
 }
 
 /** A football shirt icon for the pitch view; decorative, the name plate carries the meaning. */
+/** Pitch rows for the starters: a 1-2-1 diamond for four, otherwise rows of up to three. */
+export function formation<T>(starters: T[]): T[][] {
+  if (starters.length === 4) return [starters.slice(0, 1), starters.slice(1, 3), starters.slice(3)];
+  const rows: T[][] = [];
+  for (let i = 0; i < starters.length; i += 3) rows.push(starters.slice(i, i + 3));
+  return rows;
+}
+
 export function Shirt() {
   return (
     <svg className="shirt" viewBox="0 0 64 64" aria-hidden="true" focusable="false">

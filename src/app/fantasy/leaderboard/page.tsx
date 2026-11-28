@@ -16,7 +16,7 @@ export default async function FantasyLeaderboardPage() {
         <Link href="/fantasy" className="crumb">My squad</Link>
         <h1>Fantasy leaderboard</h1>
         {season && <p>{season.name}</p>}
-        <p>Counts locked gameweeks only.</p>
+        <p>Counts locked gameweeks only. Tap a manager to see their squad once a gameweek’s teams lock.</p>
       </header>
       {rows.length === 0 ? (
         <div className="empty"><p>No squads have scored yet.</p></div>
@@ -27,7 +27,7 @@ export default async function FantasyLeaderboardPage() {
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.squadId} className={r.userId === user.userId ? "me" : undefined}>
-                  <td className="rank">{i + 1}</td><td className="wrap"><strong>{r.manager}</strong></td><td>{r.lastGameweek ?? "–"}</td><td className="total">{r.total}</td>
+                  <td className="rank">{i + 1}</td><td className="wrap"><Link href={`/fantasy/squads/${r.squadId}`}><strong>{r.manager}</strong></Link></td><td>{r.lastGameweek ?? "–"}</td><td className="total">{r.total}</td>
                 </tr>
               ))}
             </tbody>

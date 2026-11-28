@@ -8,6 +8,7 @@ import { asc, eq } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import { attendances, fines, gameDayTeamPlayers, gameweeks, matchEvents, matches, players } from "@/db/schema";
 import { BONUS_POINTS } from "@/lib/constants";
+import { seasonAdjustmentTotals } from "./adjustments";
 import { applyFines } from "@/lib/scoring/fines";
 import { type PlayerMatchBreakdown, type ScoringEvent, breakdownMatch } from "@/lib/scoring/engine";
 
@@ -25,6 +26,8 @@ export interface PlayerGameweekPoints {
   finePoints: number;
   /** Points lost for being put on a team and then not playing (positive); counted once the match is reconciled. */
   dropoutPoints: number;
+  /** Manual season adjustments (signed); always 0 for a single gameweek. */
+  adjustmentPoints: number;
   total: number;
 }
 
@@ -36,7 +39,7 @@ export interface GameweekPoints {
 
 const emptyRow = (playerId: string, displayName: string): PlayerGameweekPoints => ({
   playerId, displayName, matchesPlayed: 0, goals: 0, assists: 0, saves: 0, keyTackles: 0,
-  eventPoints: 0, bonusPoints: 0, finePoints: 0, dropoutPoints: 0, total: 0,
+  eventPoints: 0, bonusPoints: 0, finePoints: 0, dropoutPoints: 0, adjustmentPoints: 0, total: 0,
 });
 
 /**
@@ -139,7 +142,7 @@ async function playedGameweekIds(db: DbExecutor, seasonId: string): Promise<stri
   return rows.map((r) => r.id);
 }
 
-/** Season totals per player (sum of gameweek rows), best first. */
+/** Season totals per player (sum of gameweek rows plus manual adjustments), best first. */
 export async function getSeasonTotals(db: DbExecutor, seasonId: string): Promise<PlayerGameweekPoints[]> {
   const totals = new Map<string, PlayerGameweekPoints>();
   for (const gameweekId of await playedGameweekIds(db, seasonId)) {
@@ -149,6 +152,17 @@ export async function getSeasonTotals(db: DbExecutor, seasonId: string): Promise
         sum[key] += row[key];
       }
       totals.set(row.playerId, sum);
+    }
+  }
+  // Adjustments can reach players who never played, so they may need a row of their own.
+  const adjustments = await seasonAdjustmentTotals(db, seasonId);
+  if (adjustments.size > 0) {
+    const names = new Map((await db.select({ id: players.id, name: players.displayName }).from(players)).map((p) => [p.id, p.name]));
+    for (const [playerId, points] of adjustments) {
+      const sum = totals.get(playerId) ?? emptyRow(playerId, names.get(playerId) ?? "Unknown player");
+      sum.adjustmentPoints += points;
+      sum.total += points;
+      totals.set(playerId, sum);
     }
   }
   return [...totals.values()].sort((a, b) => b.total - a.total || a.displayName.localeCompare(b.displayName));

@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import { normalizePhone } from "./phone";
-import { MAX_FINE_POINTS } from "./constants";
+import { MAX_ADJUSTMENT_POINTS, MAX_FINE_POINTS } from "./constants";
 import { EVENT_TYPES } from "./domain";
 import { parseNairobiDateTime } from "./time";
 
@@ -135,9 +135,20 @@ export const updateViolationSchema = z.object({
   isActive: z.preprocess((value) => value === "on", z.boolean()),
 });
 
-// --- Fantasy ---
-
 const asArray = (value: unknown) => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
+
+// --- Season point adjustments ---
+
+export const adjustPointsSchema = z.object({
+  seasonId: z.uuid(),
+  playerIds: z.preprocess(asArray, z.array(z.uuid()).min(1)),
+  points: z.coerce.number().int().min(-MAX_ADJUSTMENT_POINTS).max(MAX_ADJUSTMENT_POINTS).refine((n) => n !== 0),
+  reason: z.string().trim().min(2).max(120),
+});
+
+export const voidAdjustmentSchema = z.object({ adjustmentId: z.uuid() });
+
+// --- Fantasy ---
 
 export const squadSchema = z.object({
   seasonId: z.uuid(),
