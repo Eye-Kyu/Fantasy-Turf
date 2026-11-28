@@ -2,10 +2,16 @@ import Link from "next/link";
 import { getDb } from "@/db/client";
 import { requireUser } from "@/server/current-user";
 import { listPlayers } from "@/server/players";
+import { getCurrentSeason } from "@/server/fantasy";
+import { getRecentForm } from "@/server/form";
+import { FormBars } from "../components";
 
 export default async function PlayersPage() {
   await requireUser();
-  const players = await listPlayers(getDb());
+  const db = getDb();
+  const players = await listPlayers(db);
+  const season = await getCurrentSeason(db);
+  const recent = season ? await getRecentForm(db, season.id) : { gameweeks: [], form: new Map<string, number[]>() };
 
   return (
     <main>
@@ -17,7 +23,10 @@ export default async function PlayersPage() {
           {players.map((player) => (
             <li key={player.id}>
               <Link href={`/players/${player.id}`} className="row-title">{player.displayName}</Link>
-              <span className="row-figure" title="Rating">{Math.round(player.rating)}</span>
+              <span className="row-actions">
+                <FormBars points={recent.form.get(player.id) ?? []} gameweeks={recent.gameweeks} />
+                <span className="row-figure" title="Rating">{Math.round(player.rating)}</span>
+              </span>
             </li>
           ))}
         </ul>

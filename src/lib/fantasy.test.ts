@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitLineup, type LineupMember, type PlayerForm, scoreLineup } from "./fantasy";
+import { captainHindsight, fitLineup, type LineupMember, type PlayerForm, scoreLineup } from "./fantasy";
 
 const lineup = (captain = "s1"): LineupMember[] => [
   ...["s1", "s2", "s3", "s4"].map((playerId) => ({ playerId, slot: "STARTER" as const, benchOrder: null, isCaptain: playerId === captain })),
@@ -110,5 +110,22 @@ describe("fitLineup", () => {
   it("names the first starter captain when no starter is", () => {
     const fitted = fitLineup(lineup("nobody"), 4);
     expect(fitted.filter((m) => m.isCaptain).map((m) => m.playerId)).toEqual(["s1"]);
+  });
+});
+
+describe("captainHindsight", () => {
+  const p = (playerId: string, points: number, captain = false) => ({ playerId, role: "starter" as const, points, captain });
+
+  it("finds the starter who would have scored most as captain and what it would have added", () => {
+    // The captain scored 3 (doubled to 6); x scored 7, so captaining x adds 7 - 3 = 4.
+    expect(captainHindsight([p("c", 6, true), p("x", 7), p("y", 1)], 2)).toEqual({ bestPlayerId: "x", missed: 4 });
+  });
+
+  it("reports nothing missed when the captain was the best choice", () => {
+    expect(captainHindsight([p("c", 10, true), p("x", 4)], 2)).toEqual({ bestPlayerId: "c", missed: 0 });
+  });
+
+  it("counts Triple Captain's extra multiplier", () => {
+    expect(captainHindsight([p("c", 3, true), p("x", 5)], 3)).toEqual({ bestPlayerId: "x", missed: 8 });
   });
 });

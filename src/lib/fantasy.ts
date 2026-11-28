@@ -130,3 +130,18 @@ export const CHIP_INFO: Record<Chip, { name: string; description: string }> = {
   BENCH_BOOST: { name: "Bench Boost", description: "Your bench players' points count as well as your starters'." },
   FREE_HIT: { name: "Free Hit", description: "Swap as many players as you like for this week only. Your squad comes back next week." },
 };
+
+/**
+ * Hindsight on the armband: which starter would have been the best captain, and how many
+ * more points that would have made. `multiplier` is what the captain scored with (2, or 3
+ * with Triple Captain). A captain who did not play still counts at their own points.
+ */
+export function captainHindsight(players: readonly LineupPlayerScore[], multiplier: number): { bestPlayerId: string | null; missed: number } {
+  const starters = players.filter((p) => p.role === "starter");
+  const base = (p: LineupPlayerScore) => (p.captain && p.points > 0 ? p.points / multiplier : p.points);
+  const captain = starters.find((p) => p.captain);
+  const best = [...starters].sort((a, b) => base(b) - base(a))[0];
+  if (!best) return { bestPlayerId: null, missed: 0 };
+  const missed = captain ? Math.max(0, (base(best) - Math.max(0, base(captain))) * (multiplier - 1)) : base(best) * (multiplier - 1);
+  return { bestPlayerId: best.playerId, missed };
+}

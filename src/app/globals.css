@@ -788,3 +788,13 @@ details.explain > a { font-size: var(--text-sm); }
 .explain-lines dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .explain-total { border-top: var(--rule-hair) solid var(--color-rule); padding-top: var(--space-3xs); }
 .explain-total dt, .explain-total dd { color: var(--color-ink); font-weight: 700; }
+
+/* ---------- Form bars and rank movement ---------- */
+
+.form-bars { width: 44px; height: 24px; flex-shrink: 0; overflow: visible; }
+.form-axis { stroke: var(--color-rule-strong); stroke-width: 0.75; }
+.form-gain { fill: var(--color-gain); }
+.form-zero { fill: var(--color-rule-strong); }
+.form-loss { fill: var(--color-loss); }
+.rank-move { margin-left: var(--space-2xs); font-size: var(--text-xs); }
+.page-head h1 .lucide { vertical-align: -0.1em; }

@@ -205,9 +205,39 @@ export function GameweekNav({ gameweekId, current }: { gameweekId: string; curre
   );
 }
 
+/**
+ * Recent form as small bars, oldest to newest, one per gameweek; a negative week dips
+ * below the line in coral. The numbers are in the label, the bars only repeat them.
+ */
+export function FormBars({ points, gameweeks }: { points: number[]; gameweeks: number[] }) {
+  if (points.length === 0) return null;
+  const max = Math.max(4, ...points.map(Math.abs));
+  const label = `Form, gameweeks ${gameweeks.join(", ")}: ${points.join(", ")} points`;
+  return (
+    <svg className="form-bars" viewBox={`0 0 ${points.length * 8} 24`} role="img" aria-label={label}>
+      <title>{label}</title>
+      <line x1="0" x2={points.length * 8} y1="16" y2="16" className="form-axis" />
+      {points.map((p, i) => {
+        const h = Math.max(1.5, (Math.abs(p) / max) * (p >= 0 ? 15 : 7));
+        return <rect key={i} x={i * 8 + 1} width="6" y={p >= 0 ? 16 - h : 16} height={h} rx="1" className={p < 0 ? "form-loss" : p === 0 ? "form-zero" : "form-gain"} />;
+      })}
+    </svg>
+  );
+}
+
 /** A table's position cell; the top three wear gold, silver and bronze. */
-export function Rank({ n }: { n: number }) {
-  return <td className="rank">{n <= 3 ? <span className={`medal medal-${n}`}>{n}</span> : n}</td>;
+export function Rank({ n, previous }: { n: number; previous?: number | null }) {
+  const moved = previous ? previous - n : 0;
+  return (
+    <td className="rank">
+      {n <= 3 ? <span className={`medal medal-${n}`}>{n}</span> : n}
+      {moved !== 0 && (
+        <span className={`rank-move ${moved > 0 ? "gain" : "loss"}`} title={`${moved > 0 ? "Up" : "Down"} ${Math.abs(moved)} since last gameweek`}>
+          {moved > 0 ? "▲" : "▼"}<span className="visually-hidden">{moved > 0 ? " up " : " down "}{Math.abs(moved)}</span>
+        </span>
+      )}
+    </td>
+  );
 }
 
 /** The kit class for a game-day team by its position in the match: white bibs, then sky. */

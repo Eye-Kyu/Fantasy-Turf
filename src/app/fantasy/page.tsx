@@ -1,18 +1,19 @@
 import Link from "next/link";
 import {
-  Armchair, ArrowLeftRight, Check, Clock, Crown, History, ListOrdered, Plus, Repeat, Sparkles, UserPlus, X, Zap, type LucideIcon,
+  Armchair, ArrowLeftRight, TrendingUp, Check, Clock, Crown, History, ListOrdered, Plus, Repeat, Sparkles, UserPlus, X, Zap, type LucideIcon,
 } from "lucide-react";
 import { getDb } from "@/db/client";
-import { FANTASY_BUDGET, PLAYERS_PER_SIDE, SQUAD } from "@/lib/constants";
+import { CAPTAIN_MULTIPLIER, FANTASY_BUDGET, PLAYERS_PER_SIDE, SQUAD, TRIPLE_CAPTAIN_MULTIPLIER } from "@/lib/constants";
 import { CHIPS, type Chip } from "@/lib/domain";
-import { CHIP_INFO } from "@/lib/fantasy";
+import { CHIP_INFO, captainHindsight } from "@/lib/fantasy";
 import { teamsLockAt } from "@/lib/gameweek";
 import { formatCountdown, formatKickoff } from "@/lib/time";
 import { getChipState, type ChipState } from "@/server/chips";
 import { requireUser } from "@/server/current-user";
 import { getCurrentSeason, getLineupForDisplay, getOpenGameweek, getSquad, hasTransferFor, listMarket } from "@/server/fantasy";
-import { getSquadScores } from "@/server/fantasy-points";
-import { Notices } from "../components";
+import { getFantasyLeaderboard, getSquadScores } from "@/server/fantasy-points";
+import { getPriceMoves, getRecentForm } from "@/server/form";
+import { FormBars, Notices } from "../components";
 import { LineupEditor } from "./lineup-editor";
 import {
   addPlayerAction, cancelChipAction, createSquadAction, freeHitSwapAction, playChipAction, setLineupAction, transferAction,
@@ -42,6 +43,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
   const market = await listMarket(db);
 
   if (!squad) {
+    const recent = await getRecentForm(db, season.id);
     return (
       <main>
         <header className="page-head">
@@ -61,8 +63,9 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
                   <input type="checkbox" name="playerIds" value={p.id} />
                   <span className="row-main">
                     <span className="row-title">{p.displayName}</span>
-                    <span className="meta">Rating {p.rating}</span>
+                    <span className="meta">Rating {Math.round(p.rating)}</span>
                   </span>
+                  <FormBars points={recent.form.get(p.id) ?? []} gameweeks={recent.gameweeks} />
                   <span className="row-figure">{money(p.price)}</span>
                 </label>
               </li>
@@ -81,6 +84,9 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
   const transferUsed = open ? await hasTransferFor(db, squad.id, open.id) : false;
   const value = squad.players.reduce((sum, p) => sum + p.price, 0);
   const scores = await getSquadScores(db, squad.id);
+  const [standings, moves] = await Promise.all([getFantasyLeaderboard(db, season.id), getPriceMoves(db, season.id)]);
+  const myIndex = standings.findIndex((s) => s.squadId === squad.id);
+  const standing = myIndex >= 0 ? { rank: myIndex + 1, previousRank: standings[myIndex]!.previousRank, of: standings.length } : undefined;
   const latest = scores.filter((s) => s.final).at(-1);
   const byId = new Map(market.map((p) => [p.id, p]));
   const missing = SQUAD.SIZE - squad.players.length;
@@ -187,14 +193,16 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
                   )}
                 </form>
               )}
-              {latest && <LatestPoints latest={latest} />}
+              {latest && <LatestPoints latest={latest} standing={standing} />}
+              <PriceMovesCard moves={moves} />
             </div>
           </div>
         </>
       ) : (
         <>
           <div className="empty"><p>No upcoming gameweek is open for changes.</p></div>
-          {latest && <LatestPoints latest={latest} />}
+          {latest && <LatestPoints latest={latest} standing={standing} />}
+          <PriceMovesCard moves={moves} />
         </>
       )}
     </main>
@@ -268,12 +276,39 @@ type SquadScore = Awaited<ReturnType<typeof getSquadScores>>[number];
 
 const ROLE_NOTE = { starter: null, substitute: "Came on", unused: "Bench", boosted: "Bench Boost" } as const;
 
-/** The last locked gameweek's points, player by player. */
-function LatestPoints({ latest }: { latest: SquadScore }) {
+/**
+ * The last locked gameweek, made personal: points, where that left you, your best player,
+ * and what a different captain would have scored. Then the points player by player.
+ */
+function LatestPoints({ latest, standing }: { latest: SquadScore; standing?: { rank: number; previousRank: number | null; of: number } }) {
+  const multiplier = latest.chip === "TRIPLE_CAPTAIN" ? TRIPLE_CAPTAIN_MULTIPLIER : CAPTAIN_MULTIPLIER;
+  const hindsight = captainHindsight(latest.players, multiplier);
+  const best = [...latest.players].filter((p) => p.role !== "unused").sort((a, b) => b.points - a.points)[0];
+  const moved = standing?.previousRank ? standing.previousRank - standing.rank : 0;
   return (
     <section className="card">
       <h2>{latest.gameweekName}: {latest.total} points</h2>
       {latest.chip && <p><span className={`chip-tag chip-${latest.chip.toLowerCase()}`}>{CHIP_INFO[latest.chip].name} played</span></p>}
+      <dl className="recap">
+        {standing && (
+          <div>
+            <dt>Your position</dt>
+            <dd>
+              {standing.rank} of {standing.of}
+              {moved !== 0 && <span className={moved > 0 ? "gain" : "loss"}> ({moved > 0 ? "up" : "down"} {Math.abs(moved)})</span>}
+            </dd>
+          </div>
+        )}
+        {best && best.points > 0 && <div><dt>Best player</dt><dd className="honour">{best.displayName}, {best.points} pts</dd></div>}
+        <div>
+          <dt>Captain</dt>
+          <dd>
+            {hindsight.missed > 0 && hindsight.bestPlayerId
+              ? <>Captaining {latest.players.find((p) => p.playerId === hindsight.bestPlayerId)?.displayName} would have added <span className="loss">{hindsight.missed}</span></>
+              : "You picked the right captain."}
+          </dd>
+        </div>
+      </dl>
       <ul className="plain">
         {latest.players.map((p) => (
           <li key={p.playerId}>
@@ -284,6 +319,26 @@ function LatestPoints({ latest }: { latest: SquadScore }) {
             <span className="row-figure">{p.points}</span>
           </li>
         ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Who got dearer and cheaper when the last gameweek locked: worth knowing before a transfer. */
+function PriceMovesCard({ moves }: { moves: Awaited<ReturnType<typeof getPriceMoves>> }) {
+  if (moves.risers.length === 0 && moves.fallers.length === 0) return null;
+  const row = (m: (typeof moves.risers)[number], up: boolean) => (
+    <li key={m.playerId}>
+      <span className="row-title">{m.displayName}</span>
+      <span className={`row-figure ${up ? "gain" : "loss"}`}>{up ? "▲" : "▼"} {money(m.after)}<span className="meta"> from {money(m.before)}</span></span>
+    </li>
+  );
+  return (
+    <section className="card">
+      <h2><TrendingUp aria-hidden="true" />Price changes after Gameweek {moves.gameweekNumber}</h2>
+      <ul className="plain">
+        {moves.risers.map((m) => row(m, true))}
+        {moves.fallers.map((m) => row(m, false))}
       </ul>
     </section>
   );

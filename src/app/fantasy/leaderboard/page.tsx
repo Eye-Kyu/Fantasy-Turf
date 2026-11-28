@@ -11,6 +11,7 @@ export default async function FantasyLeaderboardPage() {
   const db = getDb();
   const season = await getCurrentSeason(db);
   const rows = season ? await getFantasyLeaderboard(db, season.id) : [];
+  const mySquad = rows.find((r) => r.userId === user.userId)?.squadId;
 
   return (
     <main>
@@ -25,11 +26,12 @@ export default async function FantasyLeaderboardPage() {
       ) : (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>#</th><th>Manager</th><th>Last gameweek</th><th>Total</th></tr></thead>
+            <thead><tr><th>#</th><th>Manager</th><th>Last gameweek</th><th>Total</th><th><span className="visually-hidden">Compare</span></th></tr></thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.squadId} className={r.userId === user.userId ? "me" : undefined}>
-                  <Rank n={i + 1} /><td className="wrap"><Link href={`/fantasy/squads/${r.squadId}`}><strong>{r.manager}</strong></Link></td><td>{r.lastGameweek ?? "–"}{r.lastChip && <> <span className={`chip-tag chip-${r.lastChip.toLowerCase()}`}>{CHIP_INFO[r.lastChip].name}</span></>}</td><td className="total">{r.total}</td>
+                  <Rank n={i + 1} previous={r.previousRank} /><td className="wrap"><Link href={`/fantasy/squads/${r.squadId}`}><strong>{r.manager}</strong></Link></td><td>{r.lastGameweek ?? "–"}{r.lastChip && <> <span className={`chip-tag chip-${r.lastChip.toLowerCase()}`}>{CHIP_INFO[r.lastChip].name}</span></>}</td><td className="total">{r.total}</td>
+                  <td>{mySquad && r.squadId !== mySquad && <Link href={`/fantasy/compare?a=${mySquad}&b=${r.squadId}`} className="button small ghost">Compare</Link>}</td>
                 </tr>
               ))}
             </tbody>

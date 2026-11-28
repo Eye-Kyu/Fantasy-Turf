@@ -121,6 +121,8 @@ export interface FantasyStanding {
   lastGameweek: number | null;
   /** The chip played in the last locked gameweek, if any. */
   lastChip: Chip | null;
+  /** Position before the last locked gameweek counted (1 is top), or null when there was none before it. */
+  previousRank: number | null;
 }
 
 /** Season standings over locked gameweeks, best first. Managers are named by their player profile or email. */
@@ -156,7 +158,12 @@ export async function getFantasyLeaderboard(db: DbExecutor, seasonId: string): P
       total += points;
       if (lineup.gameweekId === lastId) [lastGameweek, lastChip] = [points, lineup.chip];
     }
-    standings.push({ squadId: squad.id, userId: squad.userId, manager: squad.displayName ?? squad.email, total, lastGameweek, lastChip });
+    standings.push({ squadId: squad.id, userId: squad.userId, manager: squad.displayName ?? squad.email, total, lastGameweek, lastChip, previousRank: null });
+  }
+  // Where everyone stood before the last gameweek counted, for the up and down arrows.
+  if (locked.length > 1) {
+    const before = [...standings].sort((a, b) => b.total - (b.lastGameweek ?? 0) - (a.total - (a.lastGameweek ?? 0)) || a.manager.localeCompare(b.manager));
+    before.forEach((s, i) => { s.previousRank = i + 1; });
   }
   return standings.sort((a, b) => b.total - a.total || a.manager.localeCompare(b.manager));
 }
