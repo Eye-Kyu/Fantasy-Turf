@@ -57,7 +57,7 @@ export default async function SquadPage({
               ))}
             </nav>
           )}
-          {shown.chip && <p className="meta">{CHIP_INFO[shown.chip].name} played this gameweek.</p>}
+          {shown.chip && <p><span className={`chip-tag chip-${shown.chip.toLowerCase()}`}>{CHIP_INFO[shown.chip].name} played this gameweek</span></p>}
           <LineupPitch score={shown} />
           {!shown.final && <p className="muted">Provisional: points can still change until the gameweek is locked.</p>}
         </>

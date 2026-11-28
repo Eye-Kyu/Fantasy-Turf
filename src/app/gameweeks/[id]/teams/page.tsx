@@ -11,7 +11,7 @@ import { formatKickoff } from "@/lib/time";
 import { getGameweek } from "@/server/calendar";
 import { requireUser } from "@/server/current-user";
 import { getGameweekTeams } from "@/server/teams";
-import { GameweekNav, Notices } from "../../../components";
+import { GameweekNav, Notices, kitClass } from "../../../components";
 import { CopyButton } from "./copy-button";
 import { addMatchAction, assignPlayerAction, deleteMatchAction, formatAction, unassignPlayerAction } from "./actions";
 
@@ -102,11 +102,11 @@ export default async function TeamsPage({
             <Link href={`/matches/${match.id}`} className="button small ghost">Score &amp; events</Link>
           </div>
           <div className="teams">
-            {match.teams.map((team) => (
-              <div key={team.id} className="team-col">
+            {match.teams.map((team, teamIndex) => (
+              <div key={team.id} className={`team-col ${kitClass(teamIndex)}`}>
                 <h3>
-                  {team.name} <span className="meta">{team.players.length}/{gameweek.playersPerSide}</span>
-                  {team.players.length > 0 && team.players.length < gameweek.playersPerSide && <span className="status">Short</span>}
+                  <span><span className="kit-swatch" aria-hidden="true" />{team.name}</span> <span className="meta">{team.players.length}/{gameweek.playersPerSide}</span>
+                  {team.players.length > 0 && team.players.length < gameweek.playersPerSide && <span className="status short">Short</span>}
                 </h3>
                 <ul className="plain">
                   {team.players.length === 0 && <li className="muted">No players yet</li>}

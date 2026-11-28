@@ -240,7 +240,7 @@ function ChipsCard({ gameweekId, chips }: { gameweekId: string; chips: ChipState
           const activeHere = chips.active === chip;
           const Icon = CHIP_ICON[chip];
           return (
-            <li key={chip} className={activeHere ? "on" : used ? "used" : undefined}>
+            <li key={chip} className={`chip-${chip.toLowerCase()}${activeHere ? " on" : used ? " used" : ""}`}>
               <span className="chip-icon"><Icon aria-hidden="true" /></span>
               <span className="row-main">
                 <span className="row-title">{CHIP_INFO[chip].name}</span>
@@ -249,7 +249,7 @@ function ChipsCard({ gameweekId, chips }: { gameweekId: string; chips: ChipState
               {activeHere ? (
                 <form action={cancelChipAction}>
                   <input type="hidden" name="gameweekId" value={gameweekId} />
-                  <span className="status live">On</span>
+                  <span className="status chip-on">On</span>
                   <button type="submit" className="small ghost"><X aria-hidden="true" />Cancel</button>
                 </form>
               ) : used ? (
@@ -300,7 +300,7 @@ function LatestPoints({ latest }: { latest: SquadScore }) {
   return (
     <section className="card">
       <h2>{latest.gameweekName}: {latest.total} points</h2>
-      {latest.chip && <p className="meta">{CHIP_INFO[latest.chip].name} played</p>}
+      {latest.chip && <p><span className={`chip-tag chip-${latest.chip.toLowerCase()}`}>{CHIP_INFO[latest.chip].name} played</span></p>}
       <ul className="plain">
         {latest.players.map((p) => (
           <li key={p.playerId}>

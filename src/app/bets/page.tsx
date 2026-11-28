@@ -8,7 +8,7 @@ import { formatKickoff } from "@/lib/time";
 import { getCurrentSeason } from "@/server/fantasy";
 import { requireUser } from "@/server/current-user";
 import { getBalance, getBettingBoard, getBettingLeaderboard, isBettingOpen, type BetType } from "@/server/betting";
-import { Notices } from "../components";
+import { Notices, Rank } from "../components";
 import { placeBetAction } from "./actions";
 
 const KINDS: { type: BetType; label: string }[] = [
@@ -67,7 +67,7 @@ export default async function BetsPage({ searchParams }: { searchParams: Promise
                     <li key={b.type}>
                       <span className="row-main">
                         <span className="row-title">{KINDS.find((k) => k.type === b.type)?.label}: {b.pickName}</span>
-                        <span className="meta">{b.status === "OPEN" ? "Pending" : `${b.status.charAt(0)}${b.status.slice(1).toLowerCase()}, returned ${b.payout}`}</span>
+                        <span className={`meta${b.status === "WON" ? " gain" : b.status === "LOST" ? " loss" : ""}`}>{b.status === "OPEN" ? "Pending" : `${b.status.charAt(0)}${b.status.slice(1).toLowerCase()}, returned ${b.payout}`}</span>
                       </span>
                       <span className="row-figure">{b.stake} pts</span>
                     </li>
@@ -104,7 +104,7 @@ export default async function BetsPage({ searchParams }: { searchParams: Promise
             <tbody>
               {table.map((row, i) => (
                 <tr key={row.userId} className={row.userId === user.userId ? "me" : undefined}>
-                  <td className="rank">{i + 1}</td><td className="wrap"><strong>{row.name}</strong></td><td className="total">{row.balance}</td>
+                  <Rank n={i + 1} /><td className="wrap"><strong>{row.name}</strong></td><td className="total">{row.balance}</td>
                 </tr>
               ))}
             </tbody>

@@ -1,9 +1,26 @@
 import Link from "next/link";
 import { getDb } from "@/db/client";
+import { teamsLockAt } from "@/lib/gameweek";
 import { formatKickoff } from "@/lib/time";
 import { listGameweeks, listSeasons } from "@/server/calendar";
 import { requireUser } from "@/server/current-user";
 import { Notices } from "../components";
+
+const HOUR = 60 * 60 * 1000;
+
+/** Played is grey, live red, locking within a day amber, the next fixture sky, the rest plain. */
+function FixtureStatus({ kickoffAt, next, now }: { kickoffAt: Date; next: boolean; now: Date }) {
+  const sinceKickoff = now.getTime() - kickoffAt.getTime();
+  if (sinceKickoff >= 0 && sinceKickoff < MATCH_DAY_HOURS * HOUR) return <span className="status live">Live</span>;
+  if (sinceKickoff >= 0) return <span className="status done">Played</span>;
+  const untilLock = teamsLockAt(kickoffAt).getTime() - now.getTime();
+  if (untilLock <= 0) return <span className="status soon">Teams locked</span>;
+  if (untilLock < 24 * HOUR) return <span className="status soon">Locks soon</span>;
+  return next ? <span className="status next">Next up</span> : <span className="status">Upcoming</span>;
+}
+
+/** How long after kick-off a game day counts as live on the fixtures list. */
+const MATCH_DAY_HOURS = 3;
 
 export default async function GameweeksPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   await requireUser();
@@ -37,11 +54,8 @@ export default async function GameweeksPage({ searchParams }: { searchParams: Pr
                   <span className="row-title">Gameweek {week.number}</span>
                   <span className="meta">{formatKickoff(week.kickoffAt)}</span>
                 </span>
-                {week.kickoffAt < now ? (
-                  <span className="status done">Played</span>
-                ) : (
-                  <span className={`status${week.id === nextId ? " live" : ""}`}>{week.id === nextId ? "Next up" : "Upcoming"}</span>
-                )}
+                <FixtureStatus kickoffAt={week.kickoffAt} next={week.id === nextId} now={now} />
+
               </Link>
             </li>
           ))}

@@ -43,11 +43,11 @@ export function PointsTable({ rows }: { rows: PointsRow[] }) {
         <tbody>
           {rows.map((row, i) => (
             <tr key={row.playerId}>
-              <td className="rank">{i + 1}</td>
+              <Rank n={i + 1} />
               <td><a href={`/players/${row.playerId}`}>{row.displayName}</a></td>
               <td>{row.matchesPlayed}</td><td>{row.goals}</td><td>{row.assists}</td>
-              <td>{row.bonusPoints}</td><td title={row.dropoutPoints > 0 ? `includes ${row.dropoutPoints} for a late drop-out` : undefined}>{row.finePoints + row.dropoutPoints > 0 ? `−${row.finePoints + row.dropoutPoints}` : 0}</td>
-              {adjusted && <td>{signed(row.adjustmentPoints)}</td>}
+              <td className={row.bonusPoints > 0 ? "gain" : undefined}>{row.bonusPoints}</td><td className={row.finePoints + row.dropoutPoints > 0 ? "loss" : undefined} title={row.dropoutPoints > 0 ? `includes ${row.dropoutPoints} for a late drop-out` : undefined}>{row.finePoints + row.dropoutPoints > 0 ? `−${row.finePoints + row.dropoutPoints}` : 0}</td>
+              {adjusted && <td className={row.adjustmentPoints > 0 ? "gain" : row.adjustmentPoints < 0 ? "loss" : undefined}>{signed(row.adjustmentPoints)}</td>}
               <td className="total">{row.total}</td>
             </tr>
           ))}
@@ -87,7 +87,7 @@ export function FineList({ fines, voidAction }: { fines: FineRow[]; voidAction?:
             </span>
           </span>
           <span className="row-actions">
-            <strong className="row-figure">−{fine.points}</strong>
+            <strong className={`row-figure${fine.voidedAt ? "" : " loss"}`}>−{fine.points}</strong>
             {voidAction && !fine.voidedAt && (
               <form action={voidAction}>
                 <input type="hidden" name="gameweekId" value={fine.gameweekId} />
@@ -122,15 +122,23 @@ export function GameweekNav({ gameweekId, current }: { gameweekId: string; curre
   );
 }
 
+/** A table's position cell; the top three wear gold, silver and bronze. */
+export function Rank({ n }: { n: number }) {
+  return <td className="rank">{n <= 3 ? <span className={`medal medal-${n}`}>{n}</span> : n}</td>;
+}
+
+/** The kit class for a game-day team by its position in the match: white bibs, then sky. */
+export const kitClass = (index: number) => `kit-${(index % 2) + 1}`;
+
 /** The match score in a fixture band: home name, the two scores, away name. */
 export function Scoreboard({ teams, score }: { teams: { id: string; name: string }[]; score: Record<string, number | undefined> }) {
   const [home, away] = teams;
   if (teams.length !== 2 || !home || !away) {
     return (
       <section className="scoreboard" aria-label="Score">
-        {teams.map((team) => (
+        {teams.map((team, i) => (
           <div key={team.id}>
-            <div className="team-name">{team.name}</div>
+            <div className={`team-name ${kitClass(i)}`}>{team.name}</div>
             <div className="goals">{score[team.id] ?? 0}</div>
           </div>
         ))}
@@ -139,11 +147,11 @@ export function Scoreboard({ teams, score }: { teams: { id: string; name: string
   }
   return (
     <section className="scoreboard" aria-label={`Score: ${home.name} ${score[home.id] ?? 0}, ${away.name} ${score[away.id] ?? 0}`}>
-      <div className="team-name">{home.name}</div>
+      <div className={`team-name ${kitClass(0)}`}>{home.name}</div>
       <div aria-hidden="true">
         <div className="goals">{score[home.id] ?? 0}<span className="versus" />{score[away.id] ?? 0}</div>
       </div>
-      <div className="team-name">{away.name}</div>
+      <div className={`team-name ${kitClass(1)}`}>{away.name}</div>
     </section>
   );
 }

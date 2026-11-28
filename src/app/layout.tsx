@@ -14,7 +14,7 @@ export const metadata = {
   manifest: "/manifest.webmanifest",
 };
 // The masthead's deep green (--color-paper-4), so the phone's browser bar matches it.
-export const viewport = { themeColor: "#00361a" };
+export const viewport = { themeColor: "#03160e" };
 
 // Squeeze faces, self-hosted by next/font at build time (no request to Google at runtime).
 const gabarito = Gabarito({ subsets: ["latin"], weight: ["800"], variable: "--font-gabarito", display: "swap" });

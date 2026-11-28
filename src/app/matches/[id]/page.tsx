@@ -12,7 +12,7 @@ import { requireUser, toActor } from "@/server/current-user";
 import { NotFoundError } from "@/server/errors";
 import { getMatchView, listMatchAudit } from "@/server/scoring";
 import { getMatchSocial } from "@/server/social";
-import { Notices, Scoreboard } from "../../components";
+import { Notices, Scoreboard, kitClass } from "../../components";
 import {
   changePlayerAction, claimScoringAction, lockGameweekAction, motmAction, reconcileAction, releaseScoringAction, voidEventAction,
 } from "./actions";
@@ -127,12 +127,12 @@ export default async function MatchPage({
             const sameTeam = teams.find((team) => team.id === event.teamId)?.players ?? [];
             const Icon = EVENT_ICON[event.type];
             return (
-              <li key={event.clientId} className={event.voided ? "voided" : ""}>
-                <span className={`event-icon${event.type === "GOAL" ? " goal" : ""}`}><Icon aria-hidden="true" /></span>
+              <li key={event.clientId} className={`${kitClass(Math.max(0, teams.findIndex((t) => t.id === event.teamId)))}${event.voided ? " voided" : ""}`}>
+                <span className={`event-icon ${event.type.toLowerCase()}`}><Icon aria-hidden="true" /></span>
                 <span className="row-main">
                   <span className="row-title">{LABEL[event.type]}, {playerName.get(event.playerId)}</span>
                   <span className="meta">
-                    {formatClock(new Date(event.occurredAt))}, {teamName.get(event.teamId)}{event.voided && ". Voided"}
+                    {formatClock(new Date(event.occurredAt))}, <span className="kit-swatch" aria-hidden="true" />{teamName.get(event.teamId)}{event.voided && ". Voided"}
                   </span>
                 </span>
                 {canReview && !event.voided && (

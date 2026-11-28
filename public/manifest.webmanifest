@@ -4,7 +4,7 @@
   "start_url": "/gameweeks",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#2a0a2e",
-  "theme_color": "#2a0a2e",
+  "background_color": "#03160e",
+  "theme_color": "#03160e",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }
