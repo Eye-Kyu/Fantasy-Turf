@@ -16,7 +16,9 @@
     "admin:create": "tsx --env-file=.env scripts/create-admin.ts",
     "neon:migrate": "node scripts/with-neon.mjs drizzle-kit migrate",
     "neon:admin:create": "node scripts/with-neon.mjs tsx scripts/create-admin.ts",
-    "neon:start": "node scripts/with-neon.mjs --pooled next start"
+    "neon:start": "node scripts/with-neon.mjs --pooled next start",
+    "demo:seed": "tsx --env-file=.env scripts/seed-demo.ts",
+    "demo:dev": "node --env-file=.env scripts/demo-dev.mjs"
   },
   "dependencies": {
     "@neon/config": "^1.14.6",
