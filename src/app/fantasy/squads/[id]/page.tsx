@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { CHIP_INFO } from "@/lib/fantasy";
+import { shirtName } from "@/lib/names";
 import { requireUser } from "@/server/current-user";
 import { getRevealedSquad } from "@/server/fantasy-points";
 import { Shirt, formation } from "../../../components";
@@ -78,7 +79,7 @@ function LineupPitch({ score }: { score: SquadScore }) {
       <Shirt />
       {p.captain && <span className="cap-badge" title={`Captain (scores ${score.chip === "TRIPLE_CAPTAIN" ? "triple" : "double"})`}>C</span>}
       <span className="plate">
-        <Link href={`/players/${p.playerId}`} className="plate-name">{p.displayName}</Link>
+        <Link href={`/players/${p.playerId}`} className="plate-name" title={p.displayName}>{shirtName(p.displayName)}</Link>
         <span className="plate-meta">{p.points} pts{p.role === "substitute" ? " · on" : p.role === "boosted" ? " · boost" : ""}</span>
       </span>
     </div>

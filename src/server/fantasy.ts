@@ -405,7 +405,7 @@ export async function hasTransferFor(db: DbExecutor, squadId: string, gameweekId
 /** Players a manager could buy, dearest first. */
 export async function listMarket(db: DbExecutor) {
   const rows = await db
-    .select({ id: players.id, displayName: players.displayName, price: players.price, rating: players.rating })
+    .select({ id: players.id, displayName: players.displayName, price: players.price, rating: players.rating, shortName: players.shortName })
     .from(players)
     .orderBy(desc(players.price), asc(players.displayName));
   return rows.map((row) => ({ ...row, price: Number(row.price) }));

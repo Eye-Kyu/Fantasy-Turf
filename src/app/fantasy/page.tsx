@@ -7,12 +7,13 @@ import { FANTASY_BUDGET, PLAYERS_PER_SIDE, SQUAD } from "@/lib/constants";
 import { CHIPS, type Chip } from "@/lib/domain";
 import { CHIP_INFO } from "@/lib/fantasy";
 import { teamsLockAt } from "@/lib/gameweek";
-import { formatKickoff } from "@/lib/time";
+import { formatCountdown, formatKickoff } from "@/lib/time";
 import { getChipState, type ChipState } from "@/server/chips";
 import { requireUser } from "@/server/current-user";
 import { getCurrentSeason, getLineupForDisplay, getOpenGameweek, getSquad, hasTransferFor, listMarket } from "@/server/fantasy";
 import { getSquadScores } from "@/server/fantasy-points";
-import { Notices, Shirt, formation } from "../components";
+import { Notices } from "../components";
+import { LineupEditor } from "./lineup-editor";
 import {
   addPlayerAction, cancelChipAction, createSquadAction, freeHitSwapAction, playChipAction, setLineupAction, transferAction,
 } from "./actions";
@@ -91,24 +92,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
   const bench = lineupPlayers.filter((x) => x.entry.slot === "BENCH").sort((a, b) => a.entry.benchOrder! - b.entry.benchOrder!);
   const captainId = lineup.find((e) => e.isCaptain)?.playerId;
   const captainTimes = chips.active === "TRIPLE_CAPTAIN" ? "triple" : "double";
-
-  const card = ({ entry, player }: (typeof lineupPlayers)[number], onBench: boolean) => (
-    <div key={player.id} className={`shirt-card${onBench ? " bench-card" : ""}`}>
-      <Shirt />
-      <label className="cap-toggle">
-        <input type="radio" name="captainId" value={player.id} defaultChecked={player.id === captainId} aria-label={`Captain ${player.displayName}`} />
-        <span aria-hidden="true">C</span>
-      </label>
-      <span className="plate">
-        <span className="plate-name">{player.displayName}</span>
-        <span className="plate-meta">{money(player.price)}</span>
-      </span>
-      <select name={`slot_${player.id}`} defaultValue={entry.slot === "STARTER" ? "starter" : `bench${entry.benchOrder}`} aria-label={`Slot for ${player.displayName}`}>
-        <option value="starter">Starts</option>
-        {bench.map((_, i) => <option key={i} value={`bench${i + 1}`}>Sub {i + 1}</option>)}
-      </select>
-    </div>
-  );
+  const countdown = open ? formatCountdown(teamsLockAt(open.kickoffAt), new Date()) : null;
 
   return (
     <main>
@@ -136,6 +120,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
             <Clock aria-hidden="true" />
             <span>Gameweek {open.number} deadline</span>
             <strong>{formatKickoff(teamsLockAt(open.kickoffAt))}</strong>
+            {countdown && <span className="status soon">in {countdown}</span>}
             <span>{open.playersPerSide}-a-side: start {Math.min(open.playersPerSide, lineup.length)}. Lineups, transfers and chips close then.</span>
           </p>
 
@@ -158,28 +143,16 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
           )}
 
           <div className="split">
-            <form action={setLineupAction} className="stack" aria-labelledby="lineup-head">
-              <div className="section-head">
-                <h2 id="lineup-head">{freeHit ? <Zap aria-hidden="true" /> : null}{freeHit ? "Free Hit lineup" : "Lineup"}</h2>
-                <span className="meta">Tap C to pick your captain (scores {captainTimes}).</span>
-              </div>
-              <input type="hidden" name="gameweekId" value={open.id} />
-              <div className="pitch">
-                <span className="pitch-lines" aria-hidden="true" />
-                {formation(starters).map((row, i) => (
-                  <div key={i} className="pitch-row">{row.map((x) => card(x, false))}</div>
-                ))}
-              </div>
-              {bench.length > 0 && (
-                <div className="bench">
-                  <h3><Armchair aria-hidden="true" />Bench{chips.active === "BENCH_BOOST" ? " (boosted: they all score)" : ""}</h3>
-                  <div className="pitch-row">{bench.map((x) => card(x, true))}</div>
-                </div>
-              )}
-              <div className="lineup-save">
-                <button type="submit"><Check aria-hidden="true" />Save lineup</button>
-              </div>
-            </form>
+            <LineupEditor
+              action={setLineupAction}
+              gameweekId={open.id}
+              starters={starters.map((x) => x.player)}
+              bench={bench.map((x) => x.player)}
+              captainId={captainId}
+              captainTimes={captainTimes}
+              benchBoost={chips.active === "BENCH_BOOST"}
+              freeHit={freeHit}
+            />
 
             <div className="stack">
               <ChipsCard gameweekId={open.id} chips={chips} />

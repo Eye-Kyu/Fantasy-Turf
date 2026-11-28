@@ -10,6 +10,7 @@ import { getPlayerProfile, listTraits } from "@/server/players";
 import { getSeasonTotals } from "@/server/points";
 import { getPictureVersion } from "@/server/pictures";
 import { getPartnerships } from "@/server/stats";
+import { SHIRT_NAME_MAX, shirtName } from "@/lib/names";
 import { FineList, Notices } from "../../components";
 import { removePictureAction, setTraitsAction, updateProfileAction, uploadPictureAction } from "../actions";
 
@@ -118,6 +119,9 @@ export default async function PlayerProfilePage({
           <h2><UserPen aria-hidden="true" />Edit your profile</h2>
           <form action={updateProfileAction.bind(null, profile.id)} className="stack">
             <label>Name<input type="text" name="displayName" defaultValue={profile.displayName} minLength={2} maxLength={40} required /></label>
+            <label>Name on your shirt (up to {SHIRT_NAME_MAX} letters, optional)
+              <input type="text" name="shortName" defaultValue={profile.shortName ?? ""} maxLength={SHIRT_NAME_MAX} placeholder={shirtName(profile.displayName)} />
+            </label>
             <label>About you<textarea name="bio" rows={3} maxLength={300} defaultValue={profile.bio ?? ""} /></label>
             <button type="submit">Save</button>
           </form>

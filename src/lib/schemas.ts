@@ -2,6 +2,7 @@
  * Input validation shared by forms (client) and server actions, so a rule is written
  * once. Field limits are generous; they exist to stop abuse, not to police names.
  */
+import { SHIRT_NAME_MAX } from "./names";
 import { z } from "zod";
 import { normalizePhone } from "./phone";
 import { MAX_ADJUSTMENT_POINTS, MAX_FINE_POINTS, PLAYERS_PER_SIDE, SOCIAL, SQUAD } from "./constants";
@@ -41,6 +42,13 @@ export const profileSchema = z.object({
     .trim()
     .max(300)
     .transform((value) => (value === "" ? null : value)),
+  // The name on your shirt on the pitch; empty means "work it out from my name".
+  shortName: z
+    .string()
+    .trim()
+    .max(SHIRT_NAME_MAX)
+    .optional()
+    .transform((value) => (value ? value : null)),
 });
 
 export const traitSchema = z.object({

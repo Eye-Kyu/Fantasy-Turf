@@ -39,7 +39,7 @@ export async function getPlayerProfile(db: DbExecutor, playerId: string) {
 export async function updateOwnProfile(
   db: DbExecutor,
   actor: Actor,
-  changes: { displayName: string; bio: string | null },
+  changes: { displayName: string; bio: string | null; shortName?: string | null },
 ): Promise<void> {
   const updated = await db
     .update(players)

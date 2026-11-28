@@ -730,3 +730,31 @@ details.rename form { margin-top: var(--space-xs); }
 }
 /* The unread count stays visible on phones, where the account links drop their labels. */
 .account-link span.bell-count { display: grid; }
+
+/* ---------- Lineup editor: tap a shirt, tap another, they swap ---------- */
+
+button.shirt-tap {
+  min-height: 0; padding: var(--space-2xs); border: 0; border-radius: 50%; background: transparent; color: inherit;
+  transition: background-color var(--dur-micro) var(--ease-out), scale var(--dur-short) var(--ease-out);
+}
+button.shirt-tap::before { inset: -6px; }
+button.shirt-tap:hover { background: oklch(100% 0 0 / 0.12); }
+button.shirt-tap:active { translate: none; scale: 0.94; }
+button.shirt-tap:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.shirt-card.picked button.shirt-tap { background: var(--color-gold-soft); box-shadow: 0 0 0 3px var(--color-gold); scale: 1.08; }
+.shirt-card.picked .plate { box-shadow: 0 0 0 2px var(--color-gold); }
+.lineup-editor .section-head .meta { display: inline-flex; align-items: center; gap: var(--space-2xs); }
+.lineup-save .status { align-self: center; }
+
+/* Swapped shirts glide to their new places (View Transitions); still for anyone who asks for less motion. */
+::view-transition-group(*) { animation-duration: var(--dur-long); animation-timing-function: var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* Phones: a band's figures sit side by side, a size down, so the pitch comes into view sooner. */
+@media (max-width: 40rem) {
+  .band-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: var(--space-sm); }
+  .band-figures dd { font-size: var(--text-2xl); }
+  .band .row-links .button { flex: 1 1 auto; }
+}
