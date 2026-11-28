@@ -31,3 +31,26 @@ export function formatKickoff(date: Date): string {
 export function formatClock(date: Date): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE, hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
 }
+
+/** "2026-11-28": the Nairobi calendar date of a moment, for building a time on that day. */
+export function nairobiDate(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: APP_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+}
+
+/** "2026-11-28T16:00": a moment as a Nairobi `datetime-local` value, for prefilling forms. */
+export function toNairobiInput(date: Date): string {
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE, hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
+  return `${nairobiDate(date)}T${time}`;
+}
+
+/** "2h 14m", "35m", "3d 4h": a short countdown to a moment, or null once it has passed. */
+export function formatCountdown(target: Date, now: Date): string | null {
+  const minutes = Math.floor((target.getTime() - now.getTime()) / 60_000);
+  if (minutes < 0) return null;
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const mins = minutes % 60;
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${mins}m`;
+  return `${mins}m`;
+}

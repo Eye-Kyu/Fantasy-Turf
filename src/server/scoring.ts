@@ -13,6 +13,7 @@ import { eventAuditLogs, gameDayTeamPlayers, gameDayTeams, gameweeks, matchEvent
 import { can } from "@/lib/auth/permissions";
 import type { EventType } from "@/lib/domain";
 import { areTeamsLocked } from "@/lib/gameweek";
+import { nairobiDate, parseNairobiDateTime } from "@/lib/time";
 import type { EventView, ScoringOp } from "@/lib/match-events";
 import { type Actor, assertCan } from "./actor";
 import { NotFoundError, ScoringError } from "./errors";
@@ -246,6 +247,39 @@ export function voidEvent(db: DbExecutor, actor: Actor, input: VoidInput, now = 
 
 export function changeEventPlayer(db: DbExecutor, actor: Actor, input: ChangePlayerInput, now = new Date()): Promise<void> {
   return db.transaction((tx) => changeEventPlayerUnit(tx, actor, input, now));
+}
+
+/**
+ * Adds an event the live scorer missed, during reconciliation. Organizers only (the same
+ * rule as reviewing the log), and never in a match they play in. An assist takes its goal's
+ * time; a goal, save or tackle takes the given Nairobi clock time on game day, or kick-off.
+ * Goes through recordEvent, so it is audited, reopens reconciliation, and after the lock is
+ * an audited override that re-rates the gameweek.
+ */
+export async function addMissedEvent(
+  db: DbExecutor,
+  actor: Actor,
+  input: { matchId: string; type: EventType; playerId: string; goalClientId?: string; time?: string },
+  now = new Date(),
+): Promise<void> {
+  assertCan(actor, "reconcileMatches");
+  const ctx = await loadContext(db, input.matchId);
+  let occurredAt = ctx.gameweek.kickoffAt;
+  if (input.type === "ASSIST") {
+    const goal = input.goalClientId ? await findEvent(db, input.matchId, input.goalClientId) : undefined;
+    if (!goal) throw new ScoringError("invalid-event", "An assist needs a goal");
+    occurredAt = goal.occurredAt;
+  } else if (input.time) {
+    occurredAt = parseNairobiDateTime(`${nairobiDate(ctx.gameweek.kickoffAt)}T${input.time}`) ?? occurredAt;
+  }
+  await recordEvent(db, actor, {
+    matchId: input.matchId,
+    clientId: crypto.randomUUID(),
+    type: input.type,
+    playerId: input.playerId,
+    relatedClientId: input.type === "ASSIST" ? (input.goalClientId ?? null) : null,
+    occurredAt,
+  }, now);
 }
 
 export interface OpResult {

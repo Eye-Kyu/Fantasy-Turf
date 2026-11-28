@@ -2,7 +2,8 @@
 import { refreshAfterCorrection } from "./corrections";
 import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
-import { attendances, gameDayTeamPlayers, gameweeks, matches, players, seasons } from "@/db/schema";
+import { alias } from "drizzle-orm/pg-core";
+import { attendanceAuditLogs, attendances, gameDayTeamPlayers, gameweeks, matches, players, seasons, users } from "@/db/schema";
 import { areRsvpsOpen } from "@/lib/gameweek";
 import { type Actor, assertCan } from "./actor";
 import { isUniqueViolation } from "./db-errors";
@@ -90,6 +91,12 @@ export async function setRsvp(
   if (isOwn && !areRsvpsOpen(gameweek.kickoffAt, now)) throw new RsvpClosedError();
 
   await db.transaction(async (tx) => {
+    const before = await currentAttendance(tx, input.gameweekId, input.playerId);
+    if (!isOwn && before.rsvp !== input.status) {
+      await tx.insert(attendanceAuditLogs).values({
+        gameweekId: input.gameweekId, playerId: input.playerId, actorId: actor.userId, field: "RSVP", before: before.rsvp, after: input.status,
+      });
+    }
     await tx
       .insert(attendances)
       .values({ gameweekId: input.gameweekId, playerId: input.playerId, rsvp: input.status })
@@ -120,11 +127,50 @@ export async function confirmAttendance(
   const gameweek = await getGameweek(db, input.gameweekId);
   if (!gameweek) throw new NotFoundError("Gameweek");
 
-  await db
-    .insert(attendances)
-    .values({ gameweekId: input.gameweekId, playerId: input.playerId, attended: input.attended })
-    .onConflictDoUpdate({ target: [attendances.gameweekId, attendances.playerId], set: { attended: input.attended } });
+  await db.transaction(async (tx) => {
+    const before = await currentAttendance(tx, input.gameweekId, input.playerId);
+    if (before.attended !== input.attended) {
+      await tx.insert(attendanceAuditLogs).values({
+        gameweekId: input.gameweekId, playerId: input.playerId, actorId: actor.userId, field: "ATTENDED",
+        before: before.attended ? "ATTENDED" : "ABSENT", after: input.attended ? "ATTENDED" : "ABSENT",
+      });
+    }
+    await tx
+      .insert(attendances)
+      .values({ gameweekId: input.gameweekId, playerId: input.playerId, attended: input.attended })
+      .onConflictDoUpdate({ target: [attendances.gameweekId, attendances.playerId], set: { attended: input.attended } });
+  });
   await refreshAfterCorrection(db, input.gameweekId);
+}
+
+/** A player's attendance row for a gameweek, or the defaults when there is none yet. */
+async function currentAttendance(db: DbExecutor, gameweekId: string, playerId: string) {
+  const [row] = await db
+    .select({ rsvp: attendances.rsvp, attended: attendances.attended })
+    .from(attendances)
+    .where(and(eq(attendances.gameweekId, gameweekId), eq(attendances.playerId, playerId)));
+  return row ?? { rsvp: "NO_RESPONSE" as const, attended: false };
+}
+
+/** Organizer changes to RSVPs and attendance for a gameweek, newest first, with names. */
+export async function listAttendanceAudit(db: DbExecutor, gameweekId: string) {
+  const actors = alias(players, "actor_player");
+  return db
+    .select({
+      id: attendanceAuditLogs.id,
+      playerName: players.displayName,
+      actorName: sql<string>`coalesce(${actors.displayName}, ${users.email})`,
+      field: attendanceAuditLogs.field,
+      before: attendanceAuditLogs.before,
+      after: attendanceAuditLogs.after,
+      createdAt: attendanceAuditLogs.createdAt,
+    })
+    .from(attendanceAuditLogs)
+    .innerJoin(players, eq(players.id, attendanceAuditLogs.playerId))
+    .innerJoin(users, eq(users.id, attendanceAuditLogs.actorId))
+    .leftJoin(actors, eq(actors.userId, attendanceAuditLogs.actorId))
+    .where(eq(attendanceAuditLogs.gameweekId, gameweekId))
+    .orderBy(desc(attendanceAuditLogs.createdAt));
 }
 
 /** Every player with their RSVP and attendance for a gameweek (no row means no response). */

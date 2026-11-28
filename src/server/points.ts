@@ -22,6 +22,8 @@ export interface PlayerGameweekPoints {
   keyTackles: number;
   eventPoints: number;
   bonusPoints: number;
+  /** The low-concede band (team conceded LOW_CONCEDE.MAX_CONCEDED or fewer). */
+  defencePoints: number;
   /** Points deducted by fines, as a positive number. */
   finePoints: number;
   /** Points lost for being put on a team and then not playing (positive); counted once the match is reconciled. */
@@ -39,7 +41,7 @@ export interface GameweekPoints {
 
 const emptyRow = (playerId: string, displayName: string): PlayerGameweekPoints => ({
   playerId, displayName, matchesPlayed: 0, goals: 0, assists: 0, saves: 0, keyTackles: 0,
-  eventPoints: 0, bonusPoints: 0, finePoints: 0, dropoutPoints: 0, adjustmentPoints: 0, total: 0,
+  eventPoints: 0, bonusPoints: 0, defencePoints: 0, finePoints: 0, dropoutPoints: 0, adjustmentPoints: 0, total: 0,
 });
 
 /**
@@ -106,13 +108,14 @@ export async function getGameweekPoints(db: DbExecutor, gameweekId: string): Pro
       row.keyTackles += b.keyTackles;
       row.eventPoints += b.eventPoints;
       row.bonusPoints += b.bonusPoints;
+      row.defencePoints += b.defencePoints;
       if (matchInfo?.motmPlayerId === playerId) row.bonusPoints += BONUS_POINTS.MAN_OF_THE_MATCH;
       rowsById.set(playerId, row);
     }
   }
 
   // Fines apply even to players with no row yet (e.g. a no-show after confirming).
-  const beforeFines = new Map([...rowsById].map(([id, row]) => [id, row.eventPoints + row.bonusPoints]));
+  const beforeFines = new Map([...rowsById].map(([id, row]) => [id, row.eventPoints + row.bonusPoints + row.defencePoints]));
   const totals = applyFines(beforeFines, fineRows);
   for (const fine of fineRows) {
     if (fine.voidedAt === null && !rowsById.has(fine.playerId)) rowsById.set(fine.playerId, emptyRow(fine.playerId, ""));
@@ -148,7 +151,7 @@ export async function getSeasonTotals(db: DbExecutor, seasonId: string): Promise
   for (const gameweekId of await playedGameweekIds(db, seasonId)) {
     for (const row of (await getGameweekPoints(db, gameweekId)).rows) {
       const sum = totals.get(row.playerId) ?? emptyRow(row.playerId, row.displayName);
-      for (const key of ["matchesPlayed", "goals", "assists", "saves", "keyTackles", "eventPoints", "bonusPoints", "finePoints", "dropoutPoints", "total"] as const) {
+      for (const key of ["matchesPlayed", "goals", "assists", "saves", "keyTackles", "eventPoints", "bonusPoints", "defencePoints", "finePoints", "dropoutPoints", "total"] as const) {
         sum[key] += row[key];
       }
       totals.set(row.playerId, sum);

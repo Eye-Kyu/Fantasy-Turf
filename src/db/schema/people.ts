@@ -73,6 +73,8 @@ export const players = pgTable("players", {
     .unique()
     .references(() => users.id),
   displayName: text().notNull(),
+  // What fits on a shirt on the pitch ("Kariuki", "Gaucho"); falls back to a short form of displayName.
+  shortName: text(),
   pictureUrl: text(),
   bio: text(),
   // Elo-style rating; for now it drives only the fantasy price. Constants are tunable.

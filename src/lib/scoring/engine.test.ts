@@ -4,6 +4,7 @@ import {
   breakdownMatch,
   scoreMatch,
   teamsEarningGoalDiffBonus,
+  teamsEarningLowConcede,
   type RosterEntry,
   type ScoringEvent,
 } from "./engine";
@@ -37,29 +38,31 @@ function event(
 }
 
 const goal = (playerId: string, team: string) => event("GOAL", playerId, team);
+/** Every player on a side that concedes 2 or fewer gets the low-concede band. */
+const D = 2;
 
 describe("scoreMatch", () => {
   it("gives every rostered player 0 when nothing happened", () => {
     const points = scoreMatch([], roster);
-    expect([...points.values()]).toEqual([0, 0, 0, 0]);
+    expect([...points.values()]).toEqual([D, D, D, D]); // nobody conceded
   });
 
   it("awards 2 for a goal and 1 for an assist", () => {
     const points = scoreMatch([goal("a1", "A"), event("ASSIST", "a2", "A")], roster);
-    expect(points.get("a1")).toBe(2);
-    expect(points.get("a2")).toBe(1);
+    expect(points.get("a1")).toBe(2 + D);
+    expect(points.get("a2")).toBe(1 + D);
   });
 
   it("ignores voided events", () => {
     const voided = event("GOAL", "a1", "A", { voidedAt: new Date() });
-    expect(scoreMatch([voided], roster).get("a1")).toBe(0);
+    expect(scoreMatch([voided], roster).get("a1")).toBe(D);
   });
 
   it("gives the bonus to every player on the leading team, not just scorers", () => {
     const points = scoreMatch([goal("a1", "A"), goal("a1", "A")], roster);
-    expect(points.get("a1")).toBe(2 + 2 + 1); // two goals + bonus
-    expect(points.get("a2")).toBe(1); // bonus only
-    expect(points.get("b1")).toBe(0);
+    expect(points.get("a1")).toBe(2 + 2 + 1 + D); // two goals + bonus + conceded none
+    expect(points.get("a2")).toBe(1 + D); // bonus only
+    expect(points.get("b1")).toBe(D); // conceded two, still in the band
   });
 
   it("throws when an event belongs to a player who is not on the roster", () => {
@@ -80,7 +83,8 @@ describe("teamsEarningGoalDiffBonus", () => {
   it("is earned once per team however large the lead grows", () => {
     const events = [goal("a1", "A"), goal("a1", "A"), goal("a1", "A")];
     const points = scoreMatch(events, roster);
-    expect(points.get("a2")).toBe(1); // a single bonus point
+    expect(points.get("a2")).toBe(1 + D); // a single bonus point
+    expect(points.get("b1")).toBe(0); // conceded three: out of the band
   });
 
   it("replays goals chronologically even when events arrive out of order", () => {
@@ -108,7 +112,7 @@ describe("breakdownMatch", () => {
       event("KEY_TACKLE", "b1", "B"),
     ];
     const result = breakdownMatch(events, roster);
-    expect(result.get("a1")).toEqual({ goals: 2, assists: 0, saves: 0, keyTackles: 0, eventPoints: 4, bonusPoints: 1 });
+    expect(result.get("a1")).toEqual({ goals: 2, assists: 0, saves: 0, keyTackles: 0, eventPoints: 4, bonusPoints: 1, defencePoints: D });
     expect(result.get("a2")).toMatchObject({ assists: 1, eventPoints: 1, bonusPoints: 1 });
     expect(result.get("b2")).toMatchObject({ saves: 1, bonusPoints: 0 });
     expect(result.get("b1")).toMatchObject({ keyTackles: 1, bonusPoints: 0 });
@@ -118,8 +122,25 @@ describe("breakdownMatch", () => {
     const events = [event("GOAL", "b1", "B"), event("GOAL", "b2", "B"), event("ASSIST", "b1", "B")];
     for (const [playerId, total] of scoreMatch(events, roster)) {
       const b = breakdownMatch(events, roster).get(playerId)!;
-      expect(b.eventPoints + b.bonusPoints).toBe(total);
+      expect(b.eventPoints + b.bonusPoints + b.defencePoints).toBe(total);
     }
+  });
+});
+
+describe("teamsEarningLowConcede", () => {
+  it("includes a team that conceded exactly the limit and excludes one that conceded more", () => {
+    const events = [goal("a1", "A"), goal("a1", "A"), goal("b1", "B"), goal("b1", "B"), goal("b1", "B")];
+    expect([...teamsEarningLowConcede(events, roster)]).toEqual(["B"]);
+  });
+
+  it("ignores voided goals", () => {
+    const events = [goal("a1", "A"), goal("a1", "A"), goal("a1", "A"), event("GOAL", "a2", "A", { voidedAt: new Date() })];
+    expect(teamsEarningLowConcede(events, roster).has("B")).toBe(false);
+    expect(teamsEarningLowConcede(events.slice(1), roster).has("B")).toBe(true);
+  });
+
+  it("gives nothing when there is only one team", () => {
+    expect(teamsEarningLowConcede([], roster.filter((r) => r.gameDayTeamId === "A")).size).toBe(0);
   });
 });
 

@@ -21,6 +21,7 @@ interface PointsRow {
   goals: number;
   assists: number;
   bonusPoints: number;
+  defencePoints: number;
   finePoints: number;
   dropoutPoints: number;
   adjustmentPoints: number;
@@ -38,7 +39,7 @@ export function PointsTable({ rows }: { rows: PointsRow[] }) {
     <div className="table-wrap">
       <table>
         <thead>
-          <tr><th title="Position">Pos</th><th>Player</th><th title="Matches played">MP</th><th title="Goals">G</th><th title="Assists">A</th><th title="Team bonus">Bonus</th><th title="Fines and late drop-outs">Deductions</th>{adjusted && <th title="Points added or taken away by an organizer">Adj</th>}<th>Pts</th></tr>
+          <tr><th title="Position">Pos</th><th>Player</th><th title="Matches played">MP</th><th title="Goals">G</th><th title="Assists">A</th><th title="Goal-difference bonus and man of the match">Bonus</th><th title="Team conceded 2 or fewer">Def</th><th title="Fines and late drop-outs">Deductions</th>{adjusted && <th title="Points added or taken away by an organizer">Adj</th>}<th>Pts</th></tr>
         </thead>
         <tbody>
           {rows.map((row, i) => (
@@ -46,7 +47,7 @@ export function PointsTable({ rows }: { rows: PointsRow[] }) {
               <Rank n={i + 1} />
               <td><a href={`/players/${row.playerId}`}>{row.displayName}</a></td>
               <td>{row.matchesPlayed}</td><td>{row.goals}</td><td>{row.assists}</td>
-              <td className={row.bonusPoints > 0 ? "gain" : undefined}>{row.bonusPoints}</td><td className={row.finePoints + row.dropoutPoints > 0 ? "loss" : undefined} title={row.dropoutPoints > 0 ? `includes ${row.dropoutPoints} for a late drop-out` : undefined}>{row.finePoints + row.dropoutPoints > 0 ? `−${row.finePoints + row.dropoutPoints}` : 0}</td>
+              <td className={row.bonusPoints > 0 ? "gain" : undefined}>{row.bonusPoints}</td><td className={row.defencePoints > 0 ? "gain" : undefined}>{row.defencePoints}</td><td className={row.finePoints + row.dropoutPoints > 0 ? "loss" : undefined} title={row.dropoutPoints > 0 ? `includes ${row.dropoutPoints} for a late drop-out` : undefined}>{row.finePoints + row.dropoutPoints > 0 ? `−${row.finePoints + row.dropoutPoints}` : 0}</td>
               {adjusted && <td className={row.adjustmentPoints > 0 ? "gain" : row.adjustmentPoints < 0 ? "loss" : undefined}>{signed(row.adjustmentPoints)}</td>}
               <td className="total">{row.total}</td>
             </tr>

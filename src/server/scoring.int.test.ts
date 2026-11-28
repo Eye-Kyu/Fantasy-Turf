@@ -4,7 +4,7 @@ import type { DbExecutor } from "@/db/client";
 import { tallyScore } from "@/lib/match-events";
 import { ForbiddenError, ScoringError } from "./errors";
 import {
-  applyScoringOps, changeEventPlayer, claimScoring, getMatchView, listMatchAudit, lockGameweek,
+  addMissedEvent, applyScoringOps, changeEventPlayer, claimScoring, getMatchView, listMatchAudit, lockGameweek,
   reconcileMatch, recordEvent, voidEvent,
 } from "./scoring";
 import { setRsvp } from "./calendar";
@@ -188,5 +188,38 @@ describe("database guards", () => {
         // The nested transaction is a savepoint, so the failed insert doesn't poison the outer one.
         await expect(tx.transaction((inner) => inner.insert(matchEvents).values({ ...row, clientId: uuid() }))).rejects.toThrow();
       });
+    }));
+});
+
+describe("adding a missed event at reconciliation", () => {
+  it("lets an organizer add a missed assist to a goal, at the goal's time, and reopens reconciliation", () =>
+    withRollback(async (db) => {
+      const s = await setup(db);
+      const goalId = uuid();
+      await recordEvent(db, s.scorer.actor, goalInput(s.matchId, s.a1.playerId, goalId), playTime);
+      await reconcileMatch(db, s.organizer.actor, s.matchId, playTime);
+
+      await addMissedEvent(db, s.organizer.actor, { matchId: s.matchId, type: "ASSIST", playerId: s.a2.playerId, goalClientId: goalId }, playTime);
+
+      const view = await getMatchView(db, s.matchId);
+      const assist = view.events.find((e) => e.type === "ASSIST")!;
+      expect(assist).toMatchObject({ playerId: s.a2.playerId, relatedClientId: goalId, occurredAt: playTime.toISOString() });
+      expect(view.match.reconciledAt).toBeNull();
+      expect((await listMatchAudit(db, s.matchId)).some((row) => row.action === "CREATE" && row.actorId === s.organizer.actor.userId)).toBe(true);
+    }));
+
+  it("places a missed goal at the given Nairobi time on game day", () =>
+    withRollback(async (db) => {
+      const s = await setup(db);
+      await addMissedEvent(db, s.organizer.actor, { matchId: s.matchId, type: "GOAL", playerId: s.b1.playerId, time: "16:05" }, playTime);
+      const [goal] = (await getMatchView(db, s.matchId)).events;
+      expect(goal!.occurredAt).toBe("2099-11-28T13:05:00.000Z"); // 16:05 EAT
+    }));
+
+  it("refuses a manager, and an assist without a goal", () =>
+    withRollback(async (db) => {
+      const s = await setup(db);
+      await expect(addMissedEvent(db, s.scorer.actor, { matchId: s.matchId, type: "GOAL", playerId: s.a1.playerId }, playTime)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(addMissedEvent(db, s.organizer.actor, { matchId: s.matchId, type: "ASSIST", playerId: s.a1.playerId }, playTime)).rejects.toMatchObject({ code: "invalid-event" });
     }));
 });

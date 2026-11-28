@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, doublePrecision, integer, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, doublePrecision, index, integer, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
 import { PLAYERS_PER_SIDE } from "../../lib/constants";
 import { createdAt, id, timestamptz } from "./columns";
-import { rsvpStatus } from "./enums";
-import { players } from "./people";
+import { attendanceField, rsvpStatus } from "./enums";
+import { players, users } from "./people";
 
 export const seasons = pgTable("seasons", {
   id: id(),
@@ -54,6 +54,29 @@ export const attendances = pgTable(
     attended: boolean().notNull().default(false),
   },
   (t) => [unique().on(t.gameweekId, t.playerId)],
+);
+
+// Every change an organizer makes to someone else's RSVP or attendance (a player's own
+// RSVP is not logged): who, when, and the value before and after, as text.
+export const attendanceAuditLogs = pgTable(
+  "attendance_audit_logs",
+  {
+    id: id(),
+    gameweekId: uuid()
+      .notNull()
+      .references(() => gameweeks.id, { onDelete: "cascade" }),
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    actorId: uuid()
+      .notNull()
+      .references(() => users.id),
+    field: attendanceField().notNull(),
+    before: text().notNull(),
+    after: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.gameweekId)],
 );
 
 export const playerRatings = pgTable(

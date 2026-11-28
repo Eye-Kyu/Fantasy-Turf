@@ -115,6 +115,18 @@ export const changeEventPlayerSchema = eventActionSchema.extend({ playerId: z.uu
 const blankToUndefined = (value: unknown) => (value === "" ? undefined : value);
 const finePoints = z.coerce.number().int().min(1).max(MAX_FINE_POINTS);
 
+/**
+ * An event the live scorer missed, added by an organizer at reconciliation. An assist names
+ * its goal (and takes that goal's time); anything else may give a Nairobi clock time.
+ */
+export const addMissedEventSchema = z.object({
+  matchId: z.uuid(),
+  type: z.enum(EVENT_TYPES),
+  playerId: z.uuid(),
+  goalClientId: z.preprocess(blankToUndefined, z.uuid().optional()),
+  time: z.preprocess(blankToUndefined, z.string().regex(/^\d{2}:\d{2}$/).optional()),
+});
+
 export const issueFineSchema = z.object({
   gameweekId: z.uuid(),
   playerId: z.uuid(),

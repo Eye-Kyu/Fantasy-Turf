@@ -2,10 +2,10 @@
 
 import { getDb } from "@/db/client";
 import {
-  changeEventPlayerSchema, commentSchema, eventActionSchema, gameweekActionSchema, matchActionSchema, motmSchema, reactionSchema, removeCommentSchema,
+  addMissedEventSchema, changeEventPlayerSchema, commentSchema, eventActionSchema, gameweekActionSchema, matchActionSchema, motmSchema, reactionSchema, removeCommentSchema,
 } from "@/lib/schemas";
 import {
-  changeEventPlayer, claimScoring, lockGameweek, reconcileMatch, releaseScoring, setManOfTheMatch, voidEvent,
+  addMissedEvent, changeEventPlayer, claimScoring, lockGameweek, reconcileMatch, releaseScoring, setManOfTheMatch, voidEvent,
 } from "@/server/scoring";
 import { addComment, removeComment, toggleReaction } from "@/server/social";
 import { runFormAction } from "../../action-helper";
@@ -29,6 +29,10 @@ export async function voidEventAction(formData: FormData): Promise<void> {
 
 export async function changePlayerAction(formData: FormData): Promise<void> {
   await runFormAction(formData, { schema: changeEventPlayerSchema, page, notice: "event", change: (actor, i) => changeEventPlayer(getDb(), actor, i) });
+}
+
+export async function addMissedEventAction(formData: FormData): Promise<void> {
+  await runFormAction(formData, { schema: addMissedEventSchema, page, notice: "event-added", change: (actor, i) => addMissedEvent(getDb(), actor, i) });
 }
 
 export async function reconcileAction(formData: FormData): Promise<void> {

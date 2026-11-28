@@ -7,6 +7,7 @@ import {
   EVENT_POINTS,
   GOAL_DIFF_BONUS_POINTS,
   GOAL_DIFF_BONUS_THRESHOLD,
+  LOW_CONCEDE,
 } from "@/lib/constants";
 import type { EventType } from "@/lib/domain";
 
@@ -75,6 +76,25 @@ export interface PlayerMatchBreakdown {
   eventPoints: number;
   /** The team goal-difference bonus, 0 or GOAL_DIFF_BONUS_POINTS. */
   bonusPoints: number;
+  /** The low-concede band, 0 or LOW_CONCEDE.POINTS. */
+  defencePoints: number;
+}
+
+/**
+ * Returns the game-day teams that conceded at most LOW_CONCEDE.MAX_CONCEDED goals.
+ * A match needs two teams for anyone to concede, so a lone team earns nothing.
+ */
+export function teamsEarningLowConcede(
+  events: readonly ScoringEvent[],
+  roster: readonly RosterEntry[],
+  allTeamIds: readonly string[] = [],
+): Set<string> {
+  const teamIds = new Set([...roster.map((r) => r.gameDayTeamId), ...allTeamIds]);
+  if (teamIds.size < 2) return new Set();
+  const scored = new Map([...teamIds].map((id) => [id, 0]));
+  for (const e of events) if (isActive(e) && e.type === "GOAL") scored.set(e.gameDayTeamId, (scored.get(e.gameDayTeamId) ?? 0) + 1);
+  const total = [...scored.values()].reduce((a, b) => a + b, 0);
+  return new Set([...teamIds].filter((id) => total - (scored.get(id) ?? 0) <= LOW_CONCEDE.MAX_CONCEDED));
 }
 
 /**
@@ -91,7 +111,7 @@ export function breakdownMatch(
   allTeamIds: readonly string[] = [],
 ): Map<string, PlayerMatchBreakdown> {
   const result = new Map<string, PlayerMatchBreakdown>(
-    roster.map((r) => [r.playerId, { goals: 0, assists: 0, saves: 0, keyTackles: 0, eventPoints: 0, bonusPoints: 0 }]),
+    roster.map((r) => [r.playerId, { goals: 0, assists: 0, saves: 0, keyTackles: 0, eventPoints: 0, bonusPoints: 0, defencePoints: 0 }]),
   );
 
   for (const event of events.filter(isActive)) {
@@ -112,6 +132,10 @@ export function breakdownMatch(
   for (const { playerId, gameDayTeamId } of roster) {
     if (bonusTeams.has(gameDayTeamId)) result.get(playerId)!.bonusPoints = GOAL_DIFF_BONUS_POINTS;
   }
+  const defenceTeams = teamsEarningLowConcede(events, roster, allTeamIds);
+  for (const { playerId, gameDayTeamId } of roster) {
+    if (defenceTeams.has(gameDayTeamId)) result.get(playerId)!.defencePoints = LOW_CONCEDE.POINTS;
+  }
   return result;
 }
 
@@ -121,6 +145,6 @@ export function scoreMatch(
   roster: readonly RosterEntry[],
 ): Map<string, number> {
   return new Map(
-    [...breakdownMatch(events, roster)].map(([playerId, b]) => [playerId, b.eventPoints + b.bonusPoints]),
+    [...breakdownMatch(events, roster)].map(([playerId, b]) => [playerId, b.eventPoints + b.bonusPoints + b.defencePoints]),
   );
 }

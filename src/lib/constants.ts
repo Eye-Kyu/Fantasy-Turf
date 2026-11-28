@@ -39,15 +39,20 @@ export const GOAL_DIFF_BONUS_POINTS = 1;
  * Rule breaking is not an event: deductions are issued manually as fines (see
  * src/lib/scoring/fines.ts).
  *
- * TODO: values of 0 are undecided, see "Open items" in CLAUDE.md. Defenders are not
- * worth picking until SAVE / KEY_TACKLE (and a clean-sheet bonus) are set.
+ * Saves and key tackles score so defenders and keepers are worth picking (decided).
  */
 export const EVENT_POINTS: Record<EventType, number> = {
   GOAL: 2,
   ASSIST: 1,
-  SAVE: 0,
-  KEY_TACKLE: 0,
+  SAVE: 1,
+  KEY_TACKLE: 1,
 };
+
+/**
+ * Low-concede band, the street version of a clean sheet: every player on a team that
+ * concedes at most MAX_CONCEDED goals in a match gets POINTS (decided).
+ */
+export const LOW_CONCEDE = { MAX_CONCEDED: 2, POINTS: 2 } as const;
 
 /**
  * Extra points that are not live events. The man of the match is chosen by an organizer

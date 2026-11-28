@@ -1,6 +1,7 @@
 import { boolean, check, index, integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createdAt, id, timestamptz } from "./columns";
+import { appealStatus } from "./enums";
 import { gameweeks } from "./calendar";
 import { matches } from "./matches";
 import { players, users } from "./people";
@@ -53,4 +54,27 @@ export const fines = pgTable(
     index().on(t.gameweekId, t.playerId),
     check("fines_points_positive", sql`${t.points} > 0`),
   ],
+);
+
+// A player contesting a fine. One appeal per fine; an organizer other than the one who
+// issued the fine resolves it. Upholding voids the fine; rejecting leaves it standing.
+export const fineAppeals = pgTable(
+  "fine_appeals",
+  {
+    id: id(),
+    fineId: uuid()
+      .notNull()
+      .unique()
+      .references(() => fines.id, { onDelete: "cascade" }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id),
+    reason: text().notNull(),
+    status: appealStatus().notNull().default("OPEN"),
+    resolvedById: uuid().references(() => users.id),
+    resolvedAt: timestamptz(),
+    response: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.status)],
 );

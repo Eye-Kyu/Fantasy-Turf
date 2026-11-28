@@ -28,3 +28,8 @@ export const matchReaction = pgEnum("match_reaction", REACTIONS);
 
 // Values come from src/lib/domain.ts (what each chip does is in src/lib/fantasy.ts).
 export const fantasyChip = pgEnum("fantasy_chip", CHIPS);
+
+// What an organizer changed on someone's attendance row.
+export const attendanceField = pgEnum("attendance_field", ["RSVP", "ATTENDED"]);
+
+export const appealStatus = pgEnum("appeal_status", ["OPEN", "UPHELD", "REJECTED"]);

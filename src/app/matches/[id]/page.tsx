@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ClipboardList, Goal, Hand, Image as ImageIcon, ListChecks, Send, Share2, Shield, Timer } from "lucide-react";
+import { ClipboardList, Goal, Hand, Image as ImageIcon, ListChecks, Plus, Send, Share2, Shield, Timer } from "lucide-react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -14,7 +14,7 @@ import { getMatchView, listMatchAudit } from "@/server/scoring";
 import { getMatchSocial } from "@/server/social";
 import { Notices, Scoreboard, kitClass } from "../../components";
 import {
-  changePlayerAction, claimScoringAction, lockGameweekAction, motmAction, reconcileAction, releaseScoringAction, voidEventAction,
+  addMissedEventAction, changePlayerAction, claimScoringAction, lockGameweekAction, motmAction, reconcileAction, releaseScoringAction, voidEventAction,
 } from "./actions";
 import { MatchTalk, TALK_NOTICES } from "./talk";
 
@@ -71,6 +71,9 @@ export default async function MatchPage({
   const playerName = new Map(teams.flatMap((team) => team.players.map((p) => [p.playerId, p.displayName] as const)));
   const teamName = new Map(teams.map((team) => [team.id, team.name] as const));
   const live = events.filter((e) => !e.voided);
+  // Goals still without an assist: the ones a missed assist can be added to.
+  const assisted = new Set(live.filter((e) => e.type === "ASSIST").map((e) => e.relatedClientId));
+  const openGoals = live.filter((e) => e.type === "GOAL" && !assisted.has(e.clientId));
   const involvement = new Map<string, { name: string; goals: number; assists: number }>();
   for (const e of live) {
     if (e.type !== "GOAL" && e.type !== "ASSIST") continue;
@@ -172,6 +175,38 @@ export default async function MatchPage({
               </select>
             </label>
             <button type="submit" className="small">Save</button>
+          </form>
+          <form action={addMissedEventAction} className="stack missed-event" aria-labelledby="missed-head">
+            <h3 id="missed-head"><Plus aria-hidden="true" />Add a missed event</h3>
+            <input type="hidden" name="matchId" value={id} />
+            <div className="form-grid">
+              <label>Event
+                <select name="type" defaultValue="GOAL">
+                  {(Object.keys(LABEL) as (keyof typeof LABEL)[]).map((type) => <option key={type} value={type}>{LABEL[type]}</option>)}
+                </select>
+              </label>
+              <label>Player
+                <select name="playerId" required>
+                  {teams.map((team) => (
+                    <optgroup key={team.id} label={team.name}>
+                      {team.players.map((p) => <option key={p.playerId} value={p.playerId}>{p.displayName}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+              <label>For the goal (assists only)
+                <select name="goalClientId" defaultValue="">
+                  <option value="">None</option>
+                  {openGoals.map((g) => (
+                    <option key={g.clientId} value={g.clientId}>{formatClock(new Date(g.occurredAt))}, {playerName.get(g.playerId)}</option>
+                  ))}
+                </select>
+              </label>
+              <label>Time (optional)
+                <input type="time" name="time" />
+              </label>
+            </div>
+            <button type="submit" className="ghost"><Plus aria-hidden="true" />Add event</button>
           </form>
           <div className="row-actions">
             {!locked && <Post action={reconcileAction} fields={{ matchId: id }} label={match.reconciledAt ? "Re-confirm match" : "Confirm match"} ghost={false} />}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type GameweekRecap, gameweekRecapText, recapHighlights } from "./share";
+import { type GameweekRecap, gameweekRecapText, recapHighlights, rsvpReminderText } from "./share";
 
 const base: GameweekRecap = {
   gameweekNumber: 3,
@@ -43,5 +43,15 @@ describe("gameweekRecapText", () => {
     const empty: GameweekRecap = { ...base, results: [], topScorers: null, topAssisters: null, topPoints: null, playerOfWeek: null, bestFantasy: null, finePoints: 0 };
     expect(recapHighlights(empty)).toEqual([]);
     expect(gameweekRecapText(empty)).toBe("🗞️ Gameweek 3 in review");
+  });
+});
+
+describe("rsvpReminderText", () => {
+  it("names who has not answered, and leaves the line out when everyone has", () => {
+    const text = rsvpReminderText({ gameweekNumber: 5, closes: "Sat 5 Dec, 15:00", going: 7, missing: ["Gaucho", "Karanu"] });
+    expect(text).toContain("RSVPs close Sat 5 Dec, 15:00");
+    expect(text).toContain("7 going so far.");
+    expect(text).toContain("Still to answer: Gaucho, Karanu");
+    expect(rsvpReminderText({ gameweekNumber: 5, closes: "x", going: 9, missing: [] })).not.toContain("Still to answer");
   });
 });

@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
-import { attendanceSchema, rsvpSchema, voteSchema } from "@/lib/schemas";
+import { attendanceSchema, gameweekActionSchema, rsvpSchema, voteSchema } from "@/lib/schemas";
 import { confirmAttendance, setRsvp } from "@/server/calendar";
 import { requireUser, toActor } from "@/server/current-user";
 import { ForbiddenError, NotFoundError, RsvpClosedError } from "@/server/errors";
 import { castVote } from "@/server/social";
+import { markGoingAsAttended } from "@/server/gameday";
 import { runFormAction } from "../action-helper";
 
 /** Sends the user back to the gameweek page with a notice or error code. */
@@ -51,6 +52,14 @@ export async function attendanceAction(formData: FormData): Promise<void> {
     throw error;
   }
   backTo(parsed.data.gameweekId, "saved=attendance");
+}
+
+/** Marks everyone who said Going as here. Organizers only. */
+export async function markAllHereAction(formData: FormData): Promise<void> {
+  await runFormAction(formData, {
+    schema: gameweekActionSchema, page: (i) => `/gameweeks/${i.gameweekId}`, notice: "all-here",
+    change: (actor, i) => markGoingAsAttended(getDb(), actor, i.gameweekId),
+  });
 }
 
 /** Casts or changes the signed-in user's player of the week vote. */

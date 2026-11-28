@@ -15,6 +15,9 @@ async function markHere(db: DbExecutor, s: Setup, players: { playerId: string }[
   }
 }
 
+/** The low-concede band: in these tests every side concedes 2 or fewer. */
+const D = 2;
+
 const row = (rows: Awaited<ReturnType<typeof getGameweekPoints>>["rows"], playerId: string) =>
   rows.find((r) => r.playerId === playerId)!;
 
@@ -30,9 +33,9 @@ describe("gameweek points", () => {
 
       const { rows, final } = await getGameweekPoints(db, s.gameweek.id);
       expect(final).toBe(false);
-      expect(row(rows, s.a1.playerId)).toMatchObject({ goals: 2, eventPoints: 4, bonusPoints: 1, total: 5, matchesPlayed: 1 });
-      expect(row(rows, s.a2.playerId)).toMatchObject({ assists: 1, eventPoints: 1, bonusPoints: 1, total: 2 });
-      expect(row(rows, s.b1.playerId).total).toBe(0);
+      expect(row(rows, s.a1.playerId)).toMatchObject({ goals: 2, eventPoints: 4, bonusPoints: 1, defencePoints: D, total: 5 + D, matchesPlayed: 1 });
+      expect(row(rows, s.a2.playerId)).toMatchObject({ assists: 1, eventPoints: 1, bonusPoints: 1, total: 2 + D });
+      expect(row(rows, s.b1.playerId).total).toBe(D); // conceded two
       expect(rows[0]!.playerId).toBe(s.a1.playerId); // best first
     }));
 
@@ -43,12 +46,12 @@ describe("gameweek points", () => {
       const second = uuid();
       await recordEvent(db, s.scorer.actor, goalInput(s.matchId, s.a1.playerId), playTime);
       await recordEvent(db, s.scorer.actor, goalInput(s.matchId, s.a1.playerId, second), playTime);
-      expect(row((await getGameweekPoints(db, s.gameweek.id)).rows, s.a2.playerId).total).toBe(1);
+      expect(row((await getGameweekPoints(db, s.gameweek.id)).rows, s.a2.playerId).total).toBe(1 + D);
 
       await voidEvent(db, s.scorer.actor, { matchId: s.matchId, clientId: second }, playTime);
       const { rows } = await getGameweekPoints(db, s.gameweek.id);
-      expect(row(rows, s.a1.playerId).total).toBe(2);
-      expect(row(rows, s.a2.playerId).total).toBe(0);
+      expect(row(rows, s.a1.playerId).total).toBe(2 + D);
+      expect(row(rows, s.a2.playerId).total).toBe(D);
     }));
 
   it("does not pay a team member who was not marked here and did nothing", () =>
@@ -66,7 +69,7 @@ describe("gameweek points", () => {
     withRollback(async (db) => {
       const s = await setup(db);
       await recordEvent(db, s.scorer.actor, goalInput(s.matchId, s.b1.playerId), playTime);
-      expect(row((await getGameweekPoints(db, s.gameweek.id)).rows, s.b1.playerId)).toMatchObject({ goals: 1, total: 2 });
+      expect(row((await getGameweekPoints(db, s.gameweek.id)).rows, s.b1.playerId)).toMatchObject({ goals: 1, total: 2 + D });
     }));
 
   it("subtracts active fines, including from a player who did not play, and ignores voided ones", () =>
@@ -83,7 +86,7 @@ describe("gameweek points", () => {
       ]);
 
       const { rows } = await getGameweekPoints(db, s.gameweek.id);
-      expect(row(rows, s.a1.playerId)).toMatchObject({ eventPoints: 2, finePoints: 1, total: 1 });
+      expect(row(rows, s.a1.playerId)).toMatchObject({ eventPoints: 2, finePoints: 1, total: 1 + D });
       expect(row(rows, s.b2.playerId)).toMatchObject({ matchesPlayed: 0, finePoints: 3, total: -3 });
       expect(rows.find((r) => r.playerId === s.b1.playerId)).toBeUndefined();
     }));
@@ -105,6 +108,6 @@ describe("season totals", () => {
       await recordEvent(db, s.scorer.actor, goalInput(s.matchId, s.a1.playerId), playTime);
       const [season] = await db.select().from(seasons);
       const totals = await getSeasonTotals(db, season!.id);
-      expect(totals.find((t) => t.playerId === s.a1.playerId)).toMatchObject({ goals: 1, total: 2, matchesPlayed: 1 });
+      expect(totals.find((t) => t.playerId === s.a1.playerId)).toMatchObject({ goals: 1, total: 2 + D, matchesPlayed: 1 });
     }));
 });

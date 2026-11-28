@@ -118,3 +118,11 @@ export function gameweekRecapText(recap: GameweekRecap, url?: string): string {
   if (url) lines.push("", url);
   return lines.join("\n");
 }
+
+/** The RSVP nudge for the group: when answers close and who still has not answered. */
+export function rsvpReminderText(input: { gameweekNumber: number; closes: string; going: number; missing: readonly string[]; url?: string }): string {
+  const lines = [`⏰ Gameweek ${input.gameweekNumber}: RSVPs close ${input.closes}`, `${input.going} going so far.`];
+  if (input.missing.length > 0) lines.push("", `Still to answer: ${input.missing.join(", ")}`);
+  if (input.url) lines.push("", input.url);
+  return lines.join("\n");
+}
