@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CalendarDays, CircleCheck, CircleExclamationPoint, Gavel, ListOrdered, Users } from "lucide-react";
+import { EVENT_POINTS, LOW_CONCEDE } from "@/lib/constants";
 import { errorMessage, noticeMessage } from "./messages";
 
 /** The error / confirmation banner for the `?error=` and `?saved=` URL codes. */
@@ -20,6 +21,8 @@ interface PointsRow {
   matchesPlayed: number;
   goals: number;
   assists: number;
+  saves?: number;
+  keyTackles?: number;
   bonusPoints: number;
   defencePoints: number;
   finePoints: number;
@@ -29,6 +32,32 @@ interface PointsRow {
 }
 
 /** A points figure with its sign, using a true minus: "+20", "−25", "0". */
+
+/**
+ * How a player's total is made, line by line, so nobody has to take a number on trust.
+ * Lines that add nothing are left out.
+ */
+function PointsExplained({ row }: { row: PointsRow }) {
+  const defensive = (row.saves ?? 0) + (row.keyTackles ?? 0);
+  const lines: [string, number][] = [
+    [`Goals: ${row.goals} × ${EVENT_POINTS.GOAL}`, row.goals * EVENT_POINTS.GOAL],
+    [`Assists: ${row.assists} × ${EVENT_POINTS.ASSIST}`, row.assists * EVENT_POINTS.ASSIST],
+    [`Saves and tackles: ${defensive} × ${EVENT_POINTS.SAVE}`, defensive * EVENT_POINTS.SAVE],
+    ["Team bonus and man of the match", row.bonusPoints],
+    [`Conceded ${LOW_CONCEDE.MAX_CONCEDED} or fewer`, row.defencePoints],
+    ["Fines", -row.finePoints],
+    ["Late drop-out", -row.dropoutPoints],
+    ["Organizer adjustments", row.adjustmentPoints],
+  ];
+  return (
+    <dl className="explain-lines">
+      {lines.filter(([, points]) => points !== 0).map(([label, points]) => (
+        <div key={label}><dt>{label}</dt><dd className={points > 0 ? "gain" : "loss"}>{signed(points)}</dd></div>
+      ))}
+      <div className="explain-total"><dt>Total</dt><dd>{row.total}</dd></div>
+    </dl>
+  );
+}
 const signed = (points: number) => (points > 0 ? `+${points}` : points < 0 ? `−${-points}` : "0");
 
 /** Points table shared by the gameweek and season pages. */
@@ -45,7 +74,13 @@ export function PointsTable({ rows }: { rows: PointsRow[] }) {
           {rows.map((row, i) => (
             <tr key={row.playerId}>
               <Rank n={i + 1} />
-              <td><a href={`/players/${row.playerId}`}>{row.displayName}</a></td>
+              <td className="wrap">
+                <details className="explain">
+                  <summary>{row.displayName}</summary>
+                  <PointsExplained row={row} />
+                  <a href={`/players/${row.playerId}`}>Profile</a>
+                </details>
+              </td>
               <td>{row.matchesPlayed}</td><td>{row.goals}</td><td>{row.assists}</td>
               <td className={row.bonusPoints > 0 ? "gain" : undefined}>{row.bonusPoints}</td><td className={row.defencePoints > 0 ? "gain" : undefined}>{row.defencePoints}</td><td className={row.finePoints + row.dropoutPoints > 0 ? "loss" : undefined} title={row.dropoutPoints > 0 ? `includes ${row.dropoutPoints} for a late drop-out` : undefined}>{row.finePoints + row.dropoutPoints > 0 ? `−${row.finePoints + row.dropoutPoints}` : 0}</td>
               {adjusted && <td className={row.adjustmentPoints > 0 ? "gain" : row.adjustmentPoints < 0 ? "loss" : undefined}>{signed(row.adjustmentPoints)}</td>}
@@ -178,8 +213,21 @@ export function Rank({ n }: { n: number }) {
 /** The kit class for a game-day team by its position in the match: white bibs, then sky. */
 export const kitClass = (index: number) => `kit-${(index % 2) + 1}`;
 
-/** The match score in a fixture band: home name, the two scores, away name. */
-export function Scoreboard({ teams, score }: { teams: { id: string; name: string }[]; score: Record<string, number | undefined> }) {
+/** Who scored for a side, under its name on the scoreboard: "Kariuki 3, Blair". */
+function ScorerLine({ scorers }: { scorers?: string[] }) {
+  if (!scorers || scorers.length === 0) return null;
+  const counts = new Map<string, number>();
+  for (const name of scorers) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return <span className="scorers">{[...counts].map(([name, n]) => (n > 1 ? `${name} ${n}` : name)).join(", ")}</span>;
+}
+
+/** The match score in a fixture band: home name, the two scores, away name, and who scored. */
+export function Scoreboard({ teams, score, scorers }: {
+  teams: { id: string; name: string }[];
+  score: Record<string, number | undefined>;
+  /** Goal scorers per team id, one entry per goal. */
+  scorers?: Record<string, string[]>;
+}) {
   const [home, away] = teams;
   if (teams.length !== 2 || !home || !away) {
     return (
@@ -195,11 +243,11 @@ export function Scoreboard({ teams, score }: { teams: { id: string; name: string
   }
   return (
     <section className="scoreboard" aria-label={`Score: ${home.name} ${score[home.id] ?? 0}, ${away.name} ${score[away.id] ?? 0}`}>
-      <div className={`team-name ${kitClass(0)}`}>{home.name}</div>
+      <div className="side"><div className={`team-name ${kitClass(0)}`}>{home.name}</div><ScorerLine scorers={scorers?.[home.id]} /></div>
       <div aria-hidden="true">
         <div className="goals">{score[home.id] ?? 0}<span className="versus" />{score[away.id] ?? 0}</div>
       </div>
-      <div className={`team-name ${kitClass(1)}`}>{away.name}</div>
+      <div className="side"><div className={`team-name ${kitClass(1)}`}>{away.name}</div><ScorerLine scorers={scorers?.[away.id]} /></div>
     </section>
   );
 }

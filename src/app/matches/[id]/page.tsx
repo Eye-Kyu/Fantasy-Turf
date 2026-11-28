@@ -7,6 +7,7 @@ import { can } from "@/lib/auth/permissions";
 import { areTeamsLocked } from "@/lib/gameweek";
 import { tallyScore } from "@/lib/match-events";
 import { matchSummaryText, whatsappShareUrl } from "@/lib/share";
+import { shirtName } from "@/lib/names";
 import { formatClock, formatKickoff } from "@/lib/time";
 import { requireUser, toActor } from "@/server/current-user";
 import { NotFoundError } from "@/server/errors";
@@ -19,6 +20,14 @@ import {
 import { MatchTalk, TALK_NOTICES } from "./talk";
 
 const LABEL = { GOAL: "Goal", ASSIST: "Assist", SAVE: "Save", KEY_TACKLE: "Key tackle" } as const;
+const AUDIT_VERB = { CREATE: "Recorded", VOID: "Voided", EDIT: "Changed", OVERRIDE: "Overrode" } as const;
+
+/** ", Gaucho to Karanu" for a player change; nothing for the rest. */
+function auditChange(before: unknown, after: unknown, names: Map<string, string>): string {
+  const from = (before as { playerId?: string } | null)?.playerId;
+  const to = (after as { playerId?: string } | null)?.playerId;
+  return from && to && from !== to ? `, ${names.get(from) ?? "?"} to ${names.get(to) ?? "?"}` : "";
+}
 /** One icon per kind of event, so the timeline reads at a glance. */
 const EVENT_ICON = { GOAL: Goal, ASSIST: Send, SAVE: Hand, KEY_TACKLE: Shield } as const;
 
@@ -71,6 +80,8 @@ export default async function MatchPage({
   const playerName = new Map(teams.flatMap((team) => team.players.map((p) => [p.playerId, p.displayName] as const)));
   const teamName = new Map(teams.map((team) => [team.id, team.name] as const));
   const live = events.filter((e) => !e.voided);
+  const scorers: Record<string, string[]> = {};
+  for (const e of live) if (e.type === "GOAL") (scorers[e.teamId] ??= []).push(shirtName(playerName.get(e.playerId) ?? "?"));
   // Goals still without an assist: the ones a missed assist can be added to.
   const assisted = new Set(live.filter((e) => e.type === "ASSIST").map((e) => e.relatedClientId));
   const openGoals = live.filter((e) => e.type === "GOAL" && !assisted.has(e.clientId));
@@ -102,7 +113,7 @@ export default async function MatchPage({
       </header>
       <Notices error={error && !TALK_NOTICES.has(error) ? error : undefined} saved={saved && !TALK_NOTICES.has(saved) ? saved : undefined} />
 
-      <Scoreboard teams={teams} score={score} />
+      <Scoreboard teams={teams} score={score} scorers={scorers} />
 
       <div className="row-actions">
         <a href={whatsappShareUrl(shareText)} target="_blank" rel="noopener noreferrer" className="button ghost"><Share2 aria-hidden="true" />Share result on WhatsApp</a>
@@ -224,7 +235,10 @@ export default async function MatchPage({
           <ul className="plain">
             {audit.map((row) => (
               <li key={row.id}>
-                <span>{row.action}</span>
+                <span className="row-main">
+                  <span className="row-title">{AUDIT_VERB[row.action]} {LABEL[row.eventType].toLowerCase()}, {playerName.get(row.eventPlayerId) ?? "?"}</span>
+                  <span className="meta">by {row.actorName}{auditChange(row.before, row.after, playerName)}</span>
+                </span>
                 <span className="muted">{formatClock(row.createdAt)}</span>
               </li>
             ))}

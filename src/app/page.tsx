@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { CalendarDays, ChevronRight, Clock, ListOrdered, Lock, LogIn, Shirt as ShirtIcon, UserPlus, UserRound } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Clock, ListOrdered, Lock, LogIn, Shirt as ShirtIcon, Trophy, UserPlus, UserRound, X } from "lucide-react";
 import { getDb } from "@/db/client";
-import { teamsLockAt } from "@/lib/gameweek";
-import { formatKickoff } from "@/lib/time";
-import { getNextGameweek, listSeasons } from "@/server/calendar";
+import { areRsvpsOpen, teamsLockAt } from "@/lib/gameweek";
+import { formatCountdown, formatKickoff } from "@/lib/time";
+import { getNextGameweek, getOwnRsvp, listSeasons } from "@/server/calendar";
+import { getFantasyLeaderboard } from "@/server/fantasy-points";
 import { getCurrentUser } from "@/server/current-user";
 import { getSeasonTotals } from "@/server/points";
-import { Shirt } from "./components";
+import { Notices, Shirt } from "./components";
+import { rsvpAction } from "./gameweeks/actions";
 
 /** The programme cover's pitch: the 1-2-1 diamond a four-a-side squad lines up in. */
 function CoverPitch() {
@@ -20,8 +22,9 @@ function CoverPitch() {
   );
 }
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
   const user = await getCurrentUser();
+  const { error, saved } = await searchParams;
 
   if (!user) {
     return (
@@ -45,23 +48,40 @@ export default async function HomePage() {
   const [season] = await listSeasons(db);
   const next = await getNextGameweek(db);
   const table = season ? (await getSeasonTotals(db, season.id)).slice(0, 5) : [];
+  const now = new Date();
+  const rsvp = next && user.playerId ? await getOwnRsvp(db, user.userId, next.id) : null;
+  const rsvpOpen = next ? areRsvpsOpen(next.kickoffAt, now) : false;
+  const countdown = next ? formatCountdown(teamsLockAt(next.kickoffAt), now) : null;
+  // Your fantasy standing, in one line: what the home screen is for between game days.
+  const standings = season ? await getFantasyLeaderboard(db, season.id) : [];
+  const myIndex = standings.findIndex((s) => s.userId === user.userId);
+  const mine = myIndex >= 0 ? standings[myIndex] : undefined;
 
   return (
     <main className="home">
+      <Notices error={error} saved={saved} />
       <section className="cover">
         <div className="cover-copy">
           {season && <p className="cover-issue"><CalendarDays aria-hidden="true" />{season.name}</p>}
           <h1>Turf Gong</h1>
-          <p>Weekly street football in Nairobi, with fantasy squads on top.</p>
+          {mine ? (
+            <p className="standing">
+              <Trophy aria-hidden="true" />
+              Your squad: <strong>{mine.total} pts</strong>, {ordinal(myIndex + 1)} of {standings.length}
+              {mine.lastGameweek !== null && <> ({mine.lastGameweek} last gameweek)</>}
+            </p>
+          ) : (
+            <p>Weekly street football in Nairobi, with fantasy squads on top.</p>
+          )}
           <div className="band-actions">
             <Link href="/fantasy" className="button"><ShirtIcon aria-hidden="true" />Pick your team</Link>
             {user.playerId && <Link href={`/players/${user.playerId}`} className="button ghost"><UserRound aria-hidden="true" />Go to your profile</Link>}
           </div>
         </div>
         {next ? (
-          // The next match is the screen's one raised card: the gameweek set as a figure.
-          <Link href={`/gameweeks/${next.id}`} className="next-match">
-            <span className="next-match-gw"><span>Gameweek</span><strong>{next.number}</strong></span>
+          // The next match is the screen's one raised card: the gameweek set as a figure, and your answer.
+          <div className="next-match">
+            <span className="next-match-gw"><span>Gameweek</span><strong>{next.number}</strong>{countdown && rsvpOpen && <span className="status soon">locks in {countdown}</span>}</span>
             <dl>
               <div>
                 <dt><Clock aria-hidden="true" /></dt>
@@ -72,8 +92,23 @@ export default async function HomePage() {
                 <dd><small>Teams lock</small>{formatKickoff(teamsLockAt(next.kickoffAt))}</dd>
               </div>
             </dl>
-            <span className="next-match-go">RSVP and teams<ChevronRight aria-hidden="true" /></span>
-          </Link>
+            {rsvp && rsvpOpen && (
+              <div className="next-match-rsvp">
+                <span>Are you playing?</span>
+                {(["GOING", "NOT_GOING"] as const).map((status) => (
+                  <form key={status} action={rsvpAction}>
+                    <input type="hidden" name="gameweekId" value={next.id} />
+                    <input type="hidden" name="status" value={status} />
+                    <input type="hidden" name="from" value="home" />
+                    <button type="submit" className={`small${rsvp === status ? "" : " ghost"}`} aria-pressed={rsvp === status}>
+                      {status === "GOING" ? <><Check aria-hidden="true" />Going</> : <><X aria-hidden="true" />Not going</>}
+                    </button>
+                  </form>
+                ))}
+              </div>
+            )}
+            <Link href={`/gameweeks/${next.id}`} className="next-match-go">RSVPs and teams<ChevronRight aria-hidden="true" /></Link>
+          </div>
         ) : (
           <CoverPitch />
         )}
@@ -100,4 +135,11 @@ export default async function HomePage() {
       </section>
     </main>
   );
+}
+
+/** "1st", "2nd", "3rd", "11th". */
+function ordinal(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 }

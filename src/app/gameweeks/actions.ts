@@ -35,6 +35,11 @@ export async function rsvpAction(formData: FormData): Promise<void> {
     if (error instanceof NotFoundError) redirect("/gameweeks?error=invalid");
     throw error;
   }
+  // Answered from the home screen's next-match card: stay on the home screen.
+  if (formData.get("from") === "home") {
+    revalidatePath("/");
+    redirect("/?saved=rsvp");
+  }
   backTo(gameweekId, "saved=rsvp");
 }
 

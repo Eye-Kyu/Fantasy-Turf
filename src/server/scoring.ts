@@ -422,12 +422,25 @@ export async function getMatchView(db: DbExecutor, matchId: string) {
   };
 }
 
-/** Audit trail for a match, newest first. */
+/** Audit trail for a match, newest first, with who did it and to which event. */
 export async function listMatchAudit(db: DbExecutor, matchId: string) {
   const ids = db.select({ id: matchEvents.id }).from(matchEvents).where(eq(matchEvents.matchId, matchId));
   return db
-    .select()
+    .select({
+      id: eventAuditLogs.id,
+      action: eventAuditLogs.action,
+      before: eventAuditLogs.before,
+      after: eventAuditLogs.after,
+      createdAt: eventAuditLogs.createdAt,
+      eventType: matchEvents.type,
+      eventPlayerId: matchEvents.playerId,
+      actorId: eventAuditLogs.actorId,
+      actorName: sql<string>`coalesce(${players.displayName}, ${users.email})`,
+    })
     .from(eventAuditLogs)
+    .innerJoin(matchEvents, eq(matchEvents.id, eventAuditLogs.eventId))
+    .innerJoin(users, eq(users.id, eventAuditLogs.actorId))
+    .leftJoin(players, eq(players.userId, eventAuditLogs.actorId))
     .where(inArray(eventAuditLogs.eventId, ids))
     .orderBy(sql`${eventAuditLogs.createdAt} DESC`);
 }

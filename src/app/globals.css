@@ -758,3 +758,33 @@ button.shirt-tap:focus-visible { outline: 2px solid var(--color-focus); outline-
   .band-figures dd { font-size: var(--text-2xl); }
   .band .row-links .button { flex: 1 1 auto; }
 }
+
+/* Home: your answer on the next-match card, your standing on the cover. */
+.next-match:hover { translate: none; }
+.next-match-gw { flex-wrap: wrap; }
+.next-match-gw .status { align-self: center; }
+.next-match-rsvp { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); padding-top: var(--space-sm); border-top: var(--rule-hair) solid var(--color-card-rule); }
+.next-match-rsvp > span { font-weight: 700; margin-right: auto; }
+.next-match button.ghost { color: var(--color-card-ink); border-color: var(--color-card-ink); }
+.next-match button.ghost:hover { background: var(--color-card-rule); }
+.next-match a.next-match-go { color: var(--color-card-ink); text-decoration: none; justify-self: start; }
+.next-match a.next-match-go:hover { text-decoration: underline; }
+.standing { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); font-size: var(--text-lead); }
+.standing .lucide { color: var(--color-gold); }
+.standing strong { color: var(--color-gold); font-family: var(--font-display); font-weight: var(--display-weight); }
+
+/* Who scored, under each side's name on the scoreboard. */
+.scoreboard .side { display: grid; gap: var(--space-xs); justify-items: center; min-width: 0; }
+.scorers { font-size: var(--text-sm); color: var(--color-muted); font-weight: 700; overflow-wrap: anywhere; }
+
+/* Tap a name in a points table to see how the total is made. */
+details.explain summary { cursor: pointer; font-weight: 700; list-style: none; text-decoration: underline; text-decoration-color: var(--color-rule-strong); text-underline-offset: 0.2em; }
+details.explain summary::-webkit-details-marker { display: none; }
+details.explain[open] summary { text-decoration-color: var(--color-accent); }
+details.explain > a { font-size: var(--text-sm); }
+.explain-lines { display: grid; gap: var(--space-3xs); margin: var(--space-xs) 0; min-width: 16rem; max-width: 22rem; font-size: var(--text-sm); }
+.explain-lines > div { display: flex; justify-content: space-between; gap: var(--space-md); }
+.explain-lines dt { color: var(--color-ink-2); font-weight: 500; }
+.explain-lines dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.explain-total { border-top: var(--rule-hair) solid var(--color-rule); padding-top: var(--space-3xs); }
+.explain-total dt, .explain-total dd { color: var(--color-ink); font-weight: 700; }
