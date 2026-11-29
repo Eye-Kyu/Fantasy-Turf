@@ -1036,3 +1036,7 @@ a.row-link:hover .row-title { text-decoration: underline; text-decoration-color:
 .who-list a:hover span { text-decoration: underline; text-decoration-color: var(--color-accent); }
 .attended-mark { width: 14px; height: 14px; margin-left: var(--space-3xs); color: var(--color-gain, var(--color-accent)); vertical-align: -2px; }
 .band-action { justify-self: start; }
+details.chips-panel > summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-xs); cursor: pointer; list-style: none; }
+details.chips-panel > summary::-webkit-details-marker { display: none; }
+details.chips-panel > summary h2 { margin: 0; }
+details.chips-panel:not([open]) { gap: 0; }

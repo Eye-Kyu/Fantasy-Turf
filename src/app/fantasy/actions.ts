@@ -7,6 +7,8 @@ import { addPlayer, createSquad, setLineup, transferPlayer } from "@/server/fant
 import { runFormAction } from "../action-helper";
 
 const page = () => "/fantasy";
+/** Transfers, fill-ups and Free Hit swaps come back to the Transfers tab. */
+const transfersTab = () => "/fantasy?tab=transfers";
 
 export async function createSquadAction(formData: FormData): Promise<void> {
   await runFormAction(formData, { schema: squadSchema, page, invalidPage: "/fantasy", notice: "squad-created", change: (actor, i) => createSquad(getDb(), actor, i) });
@@ -17,11 +19,11 @@ export async function setLineupAction(formData: FormData): Promise<void> {
 }
 
 export async function transferAction(formData: FormData): Promise<void> {
-  await runFormAction(formData, { schema: transferSchema, page, invalidPage: "/fantasy", notice: "transfer", change: (actor, i) => transferPlayer(getDb(), actor, i) });
+  await runFormAction(formData, { schema: transferSchema, page: transfersTab, invalidPage: "/fantasy", notice: "transfer", change: (actor, i) => transferPlayer(getDb(), actor, i) });
 }
 
 export async function addPlayerAction(formData: FormData): Promise<void> {
-  await runFormAction(formData, { schema: addPlayerSchema, page, invalidPage: "/fantasy", notice: "player-added", change: (actor, i) => addPlayer(getDb(), actor, i) });
+  await runFormAction(formData, { schema: addPlayerSchema, page: transfersTab, invalidPage: "/fantasy", notice: "player-added", change: (actor, i) => addPlayer(getDb(), actor, i) });
 }
 
 export async function playChipAction(formData: FormData): Promise<void> {
@@ -33,5 +35,5 @@ export async function cancelChipAction(formData: FormData): Promise<void> {
 }
 
 export async function freeHitSwapAction(formData: FormData): Promise<void> {
-  await runFormAction(formData, { schema: freeHitSwapSchema, page, invalidPage: "/fantasy", notice: "free-hit-swap", change: (actor, i) => freeHitSwap(getDb(), actor, i) });
+  await runFormAction(formData, { schema: freeHitSwapSchema, page: transfersTab, invalidPage: "/fantasy", notice: "free-hit-swap", change: (actor, i) => freeHitSwap(getDb(), actor, i) });
 }

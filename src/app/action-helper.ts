@@ -63,15 +63,17 @@ export async function runFormAction<T>(
   // A page may end in "#section" to come back to that spot; the notice goes before it.
   const [page, section] = options.page(parsed.data).split("#");
   const anchor = section ? `#${section}` : "";
+  // The page may already carry a query (`?tab=`); the code joins it.
+  const join = page!.includes("?") ? "&" : "?";
 
   try {
     await options.change(toActor(user), parsed.data);
   } catch (error) {
     const code = errorCode(error);
-    if (code) redirect(`${page}?error=${code}${anchor}`);
+    if (code) redirect(`${page}${join}error=${code}${anchor}`);
     throw error;
   }
-  revalidatePath(page!);
+  revalidatePath(page!.split("?")[0]!);
   if (wantsStay(formData)) return;
-  redirect(`${page}?saved=${options.notice}${anchor}`);
+  redirect(`${page}${join}saved=${options.notice}${anchor}`);
 }
