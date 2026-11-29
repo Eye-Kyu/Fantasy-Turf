@@ -986,3 +986,37 @@ button.face-pick.mine, button.face-pick.mine:hover { background: var(--color-acc
 .face-pick-detail { font-size: var(--text-xs, 0.75rem); opacity: 0.8; }
 .comment-sending { margin: 0; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-control); background: var(--color-paper-3); opacity: 0.7; }
 .rsvp-buttons form { display: contents; }
+
+/* ---------- Sheets: a thread or a player's card over the page ---------- */
+
+dialog.sheet {
+  margin: auto auto 0; padding: 0; border: 0; width: 100%; max-width: 40rem; max-height: 88dvh;
+  background: var(--color-paper); color: var(--color-ink); border-radius: var(--radius-card) var(--radius-card) 0 0;
+  box-shadow: 0 -8px 32px var(--color-shadow); overflow: hidden;
+  animation: sheet-up var(--dur-long) var(--ease-out) both;
+}
+dialog.sheet::backdrop { background: oklch(10% 0.02 165 / 0.6); animation: fade-in var(--dur-short) var(--ease-out) both; }
+.sheet-body { display: grid; gap: var(--space-md); padding: var(--space-sm) var(--space-md) var(--space-lg); max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; }
+.sheet-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding-top: var(--space-sm); background: var(--color-paper); }
+.sheet-head h2 { margin: 0; font-size: var(--text-lg); }
+.sheet-grip { position: absolute; top: 0; left: 50%; translate: -50% 0; width: 40px; height: 4px; border-radius: var(--radius-pill); background: var(--color-paper-2); }
+.sheet .feed-card { animation: none; }
+@media (min-width: 40rem) {
+  dialog.sheet { margin: auto; border-radius: var(--radius-card); }
+  .sheet-grip { display: none; }
+}
+@keyframes sheet-up { from { translate: 0 100%; } to { translate: 0 0; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { dialog.sheet, dialog.sheet::backdrop { animation: none; } }
+
+.player-card { display: grid; gap: var(--space-md); }
+.player-card-head { display: flex; align-items: center; gap: var(--space-md); }
+.player-card-head .face-l { width: 72px; height: 72px; }
+.player-card-name { margin: 0; font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1.1; }
+.player-card-figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-xs); margin: 0; }
+.player-card-figures div { padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-control); background: var(--color-paper-2); }
+.player-card-figures dt { font-size: var(--text-sm); color: var(--color-muted); font-weight: 700; }
+.player-card-figures dd { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); font-variant-numeric: lining-nums tabular-nums; }
+.player-card-form { display: flex; align-items: center; gap: var(--space-sm); margin: 0; }
+.player-card-form .form-bars { height: 28px; width: auto; }
+.player-card .button { justify-self: start; }

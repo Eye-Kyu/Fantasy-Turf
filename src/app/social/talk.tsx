@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import type { SocialTarget } from "@/lib/domain";
+import { playerCardHref } from "@/lib/links";
 import { formatKickoff } from "@/lib/time";
 import type { TalkComment, TalkView } from "@/server/talk";
 import { Avatar } from "../components";
@@ -15,7 +16,7 @@ function CommentText({ comment }: { comment: TalkComment }) {
     <span className="comment-body">
       {comment.segments.map((segment, i) =>
         segment.playerId ? (
-          <Link key={i} href={`/players/${segment.playerId}`} className="mention">{segment.text}</Link>
+          <Link key={i} href={playerCardHref(segment.playerId)} className="mention" scroll={false}>{segment.text}</Link>
         ) : (
           <span key={i}>{segment.text}</span>
         ),
@@ -51,7 +52,7 @@ export function Talk({ target, talk, page, anchor = "talk", people, title, place
               {comment.authorPlayerId && <Avatar playerId={comment.authorPlayerId} name={comment.authorName} />}
               <span className="row-main">
                 <span className="meta comment-meta">
-                  {comment.authorPlayerId ? <Link href={`/players/${comment.authorPlayerId}`}>{comment.authorName}</Link> : <span>{comment.authorName}</span>}
+                  {comment.authorPlayerId ? <Link href={playerCardHref(comment.authorPlayerId)} scroll={false}>{comment.authorName}</Link> : <span>{comment.authorName}</span>}
                   <time dateTime={comment.createdAt.toISOString()}>{formatKickoff(comment.createdAt)}</time>
                 </span>
                 <CommentText comment={comment} />

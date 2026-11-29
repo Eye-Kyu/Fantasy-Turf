@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeftRight, Coins, Flag, Gavel, Goal, MessageCircle, Star, TrendingUp, type LucideIcon } from "lucide-react";
 import type { FeedItem, FeedKind, FeedPerson } from "@/lib/feed";
 import { feedItemKey } from "@/lib/feed";
+import { playerCardHref } from "@/lib/links";
 import { targetHref } from "@/lib/social";
 import { formatAgo } from "@/lib/time";
 import type { FeedEntry } from "@/server/feed";
@@ -14,7 +15,7 @@ const ICON: Record<FeedKind, LucideIcon> = {
 };
 
 function Who({ person }: { person: FeedPerson }) {
-  return <Link href={`/players/${person.playerId}`} className="feed-who">{person.name}</Link>;
+  return <Link href={playerCardHref(person.playerId)} className="feed-who" scroll={false}>{person.name}</Link>;
 }
 
 /** "A, B & C" with each name a profile link. */

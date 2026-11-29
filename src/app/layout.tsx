@@ -36,7 +36,7 @@ const SECTIONS: NavItem[] = [
   { href: "/leaderboard", label: "Table" },
 ];
 
-export default async function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children, sheet }: { children: ReactNode; sheet: ReactNode }) {
   const user = await getCurrentUser();
   const admin: NavItem[] = [];
   if (user && can(user.role, "manageCalendar")) admin.push({ href: "/admin/calendar", label: "Calendar" });
@@ -90,6 +90,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </header>
         <OfflineBanner />
         {children}
+        {sheet}
         <Suspense fallback={null}><PendingForms /></Suspense>
       </body>
     </html>
