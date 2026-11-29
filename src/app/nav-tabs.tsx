@@ -25,6 +25,7 @@ function isCurrent(pathname: string, href: string) {
  */
 const SECTION_OF: readonly [prefix: string, tab: string][] = [
   ["/awards", "/leaderboard"],
+  ["/predictions", "/leaderboard"],
   ["/players", "/leaderboard"],
   ["/pundits", "/leaderboard"],
   ["/matches", "/gameweeks"],

@@ -22,7 +22,7 @@ interface FeedBase {
 export type FeedItem = FeedBase &
   (
     | { kind: "goal"; matchId: string; matchNumber: number; scorer: FeedPerson; assister: FeedPerson | null }
-    | { kind: "result"; matchId: string; matchNumber: number; teams: { name: string; goals: number }[]; motm: FeedPerson | null }
+    | { kind: "result"; matchId: string; matchNumber: number; teams: { name: string; goals: number }[]; motm: FeedPerson | null; calledIt: FeedPerson[] }
     | { kind: "fine"; player: FeedPerson; violation: string; points: number }
     | { kind: "transfer"; manager: FeedPerson; out: FeedPerson; in: FeedPerson }
     | { kind: "potw"; gameweekId: string; winners: FeedPerson[]; votes: number }

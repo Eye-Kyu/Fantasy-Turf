@@ -77,6 +77,12 @@ export const MAX_ADJUSTMENT_POINTS = 100;
  */
 export const SOCIAL = { COMMENT_MAX_LENGTH: 280, VOTE_WINDOW_HOURS: 48 } as const;
 
+/**
+ * Score predictions (src/lib/predictions.ts): free for everyone, open until kick-off,
+ * scored when the match is reconciled. Points here are for the predictions table only.
+ */
+export const PREDICTION = { EXACT: 3, RESULT: 1, MAX_GOALS: 30 } as const;
+
 /** The home feed (src/lib/feed.ts): how many items one page shows before "Show more". */
 export const FEED = { PAGE_SIZE: 20 } as const;
 

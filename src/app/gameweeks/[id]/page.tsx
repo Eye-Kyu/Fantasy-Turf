@@ -10,6 +10,8 @@ import { getGameweek, getOwnRsvp, listAttendance } from "@/server/calendar";
 import { requireUser, toActor } from "@/server/current-user";
 import { getGameweekRecap } from "@/server/recap";
 import { getVoteView } from "@/server/social";
+import { getGameweekPredictions } from "@/server/predictions";
+import { PredictionsCard } from "./predictions";
 import { playerCardHref } from "@/lib/links";
 import { getTalk, listMentionables } from "@/server/talk";
 import { Avatar, GameweekNav, Notices } from "../../components";
@@ -49,6 +51,7 @@ export default async function GameweekPage({
   const pageUrl = kickedOff ? ((await siteUrl(`/gameweeks/${id}`)) ?? undefined) : undefined;
   const lockAt = teamsLockAt(gameweek.kickoffAt);
   const countdown = formatCountdown(lockAt, now);
+  const predictions = await getGameweekPredictions(db, id, toActor(user), now);
   const talk = await getTalk(db, { type: "GAMEWEEK", id }, toActor(user));
   const people = await listMentionables(db);
 
@@ -80,6 +83,8 @@ export default async function GameweekPage({
           )}
         </section>
       )}
+
+      <PredictionsCard gameweekId={id} open={predictions.open} matches={predictions.matches} />
 
       <section className="card" aria-labelledby="players-head">
         <h2 id="players-head"><Users aria-hidden="true" />Who&rsquo;s coming</h2>

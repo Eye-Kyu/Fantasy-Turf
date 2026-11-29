@@ -58,6 +58,7 @@ function Headline({ item }: { item: FeedItem }) {
         <span className="feed-score">
           {home?.name} <strong>{home?.goals ?? 0}–{away?.goals ?? 0}</strong> {away?.name}
           {item.motm && <span className="feed-sub">Man of the match: <Who person={item.motm} /></span>}
+          {item.calledIt.length > 0 && <span className="feed-sub">Called it: <Names people={item.calledIt} /></span>}
         </span>
       );
     }

@@ -61,6 +61,7 @@ const ERRORS = {
   "vote-closed": "Voting opens at kick-off and closes 48 hours later.",
   "vote-self": "You can't vote for yourself.",
   "vote-not-played": "You can only vote for someone who played this gameweek.",
+  "prediction-closed": "Predictions closed at kick-off.",
 } as const;
 
 const NOTICES = {
@@ -104,6 +105,7 @@ const NOTICES = {
   "comment-removed": "Comment removed.",
   vote: "Vote saved.",
   "push-settings": "Notification settings saved.",
+  prediction: "Prediction saved.",
 } as const;
 
 /** The error text for a URL code, or null if the code is unknown. */

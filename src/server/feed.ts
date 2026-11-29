@@ -16,6 +16,7 @@ import { voteClosesAt, voteWinners } from "@/lib/social";
 import type { Actor } from "./actor";
 import { getCurrentSeason } from "./fantasy";
 import { getPriceMoves } from "./form";
+import { exactPredictors } from "./predictions";
 import { getTalkSummaries, type ReactionSummary, targetKey } from "./talk";
 
 /** Which items a source loads: those strictly before `before`, newest `limit`, or just the one with `id`. */
@@ -73,10 +74,12 @@ async function results(db: DbExecutor, q: SourceQuery): Promise<FeedItem[]> {
     .where(and(inArray(matchEvents.matchId, ids), eq(matchEvents.type, "GOAL"), isNull(matchEvents.voidedAt)))
     .groupBy(matchEvents.gameDayTeamId);
   const goalsFor = new Map(scored.map((s) => [s.teamId, s.goals]));
+  const called = await exactPredictors(db, ids);
   return rows.map((r) => ({
     kind: "result", at: r.at!, target: { type: "MATCH", id: r.id }, gameweekNumber: r.gameweekNumber, matchId: r.id, matchNumber: r.number,
     teams: teams.filter((t) => t.matchId === r.id).map((t) => ({ name: t.name, goals: goalsFor.get(t.id) ?? 0 })),
     motm: r.motmId && r.motmName ? { playerId: r.motmId, name: r.motmName } : null,
+    calledIt: (called.get(r.id) ?? []).map((p) => ({ playerId: p.playerId, name: p.name })),
   }));
 }
 

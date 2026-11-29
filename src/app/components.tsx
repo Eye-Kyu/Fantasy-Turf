@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { playerCardHref } from "@/lib/links";
-import { CalendarDays, CircleCheck, ClipboardCheck, CircleExclamationPoint, Gavel, ListOrdered, Trophy, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, CircleCheck, ClipboardCheck, CircleExclamationPoint, Gavel, ListOrdered, Target, Trophy, Users, type LucideIcon } from "lucide-react";
 import { EVENT_POINTS, LOW_CONCEDE } from "@/lib/constants";
 import { errorMessage, noticeMessage } from "./messages";
 
@@ -233,6 +233,7 @@ export function GameweekNav({ gameweekId, current, organizer = false }: {
 /** The Table section's pages: real points, awards and every player. */
 export const TABLE_PAGES: readonly SubTab[] = [
   { href: "/leaderboard", label: "Points", Icon: ListOrdered },
+  { href: "/predictions", label: "Predictions", Icon: Target },
   { href: "/awards", label: "Awards", Icon: Trophy },
   { href: "/players", label: "Players", Icon: Users },
 ];

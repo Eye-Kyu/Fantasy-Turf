@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
-import { attendanceSchema, gameweekActionSchema, rsvpSchema, voteSchema } from "@/lib/schemas";
+import { attendanceSchema, gameweekActionSchema, predictionSchema, rsvpSchema, voteSchema } from "@/lib/schemas";
+import { savePrediction } from "@/server/predictions";
 import { confirmAttendance, setRsvp } from "@/server/calendar";
 import { requireUser, toActor } from "@/server/current-user";
 import { ForbiddenError, NotFoundError, RsvpClosedError } from "@/server/errors";
@@ -82,5 +83,13 @@ export async function voteAction(formData: FormData): Promise<void> {
   await runFormAction(formData, {
     schema: voteSchema, page: (i) => `/gameweeks/${i.gameweekId}#vote`, notice: "vote",
     change: (actor, i) => castVote(getDb(), actor, i),
+  });
+}
+
+/** Saves the signed-in user's score prediction for a match (until kick-off). */
+export async function predictAction(formData: FormData): Promise<void> {
+  await runFormAction(formData, {
+    schema: predictionSchema, page: (i) => i.back, notice: "prediction",
+    change: (actor, i) => savePrediction(getDb(), actor, i),
   });
 }

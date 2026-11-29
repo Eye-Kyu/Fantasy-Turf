@@ -12,3 +12,4 @@ export * from "./fantasy";
 export * from "./betting";
 export * from "./social";
 export * from "./notifications";
+export * from "./community";

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, ChevronRight, Clock, Coins, Shirt as ShirtIcon, Star, Users } from "lucide-react";
+import { CalendarDays, ChevronRight, Clock, Coins, Shirt as ShirtIcon, Star, Target, Users } from "lucide-react";
 import type { HomePhase } from "@/lib/gameweek";
 import { teamsLockAt } from "@/lib/gameweek";
 import { type GameweekRecap, recapHighlights } from "@/lib/share";
@@ -91,6 +91,7 @@ export function GameDayCard({ gameweek, phase, now, rsvp, going, recap, voteOpen
       <div className="gd-actions">
         {phase === "rsvp" && <Link href="/fantasy" className="button"><ShirtIcon aria-hidden="true" />Pick your team</Link>}
         {phase === "locked" && <Link href={`${page}/teams`} className="button"><Users aria-hidden="true" />See the teams</Link>}
+        {(phase === "rsvp" || phase === "locked") && <Link href={`${page}#predict`} className="button ghost"><Target aria-hidden="true" />Predict the scores</Link>}
         {phase === "locked" && <Link href="/bets" className="button ghost"><Coins aria-hidden="true" />Place a bet</Link>}
         {phase === "live" && <Link href={page} className="button"><CalendarDays aria-hidden="true" />Follow the game day</Link>}
         {phase === "after" && voteOpen && <Link href={`${page}#vote`} className="button"><Star aria-hidden="true" />Vote for player of the week</Link>}

@@ -179,7 +179,7 @@ export class PictureError extends Error {
 /** A social action (comment, vote) was refused; `code` becomes a URL notice (see messages.ts). */
 export class SocialError extends Error {
   constructor(
-    readonly code: "comment-not-yours" | "vote-closed" | "vote-self" | "vote-not-played",
+    readonly code: "comment-not-yours" | "vote-closed" | "vote-self" | "vote-not-played" | "prediction-closed",
     message: string,
   ) {
     super(message);

@@ -266,6 +266,11 @@ Social only: none of these change points, ratings or bets (`src/server/social.ts
 - **Player of the week**: anyone signed in votes for one player who played that gameweek
   (not themselves), from kick-off until 48 hours later, and may change their vote while it is
   open. The running count is hidden until it closes; ties are shared.
+- **Score predictions** (`src/server/predictions.ts`, rules in `src/lib/predictions.ts`): anyone predicts
+  each match's score on the gameweek page until kick-off (changeable; hidden from others until then).
+  Exact score +3, right result +1 (`PREDICTION`), counted once the match is reconciled, in a season
+  table at `/predictions` (a Table tab). Players may predict their own matches: it is only for fun.
+  Results in the feed name who called the exact score.
 - **Gameweek in review** on the gameweek page once it has kicked off (`src/server/recap.ts`):
   results, player of the week, top scorer, top assists, most points, best fantasy squad (once
   locked) and fines, as a WhatsApp message (`gameweekRecapText` in `src/lib/share.ts`) and a
@@ -331,6 +336,7 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `player_of_week_votes` | One player of the week vote per user per gameweek |
 | `attendance_audit_logs` | Organizer changes to someone else's RSVP or attendance: who, when, before and after |
 | `fine_appeals` | One appeal per fine: reason, status (open, upheld, rejected), who decided and their reply |
+| `match_predictions` | One score prediction per person per match (side 1 and side 2 goals), until kick-off |
 | `notifications` | In-app notifications (kind, text, link, read time) shown under the masthead bell; `pushed_at` once handed to push, `dedupe_key` for scheduled reminders |
 | `push_subscriptions`, `push_mutes` | Devices that turned on phone notifications (endpoint and keys), and the notification groups a person muted |
 
