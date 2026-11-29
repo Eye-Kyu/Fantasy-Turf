@@ -31,12 +31,14 @@ export type FeedItem = FeedBase &
     | { kind: "prices"; risers: (FeedPerson & { change: number })[]; fallers: (FeedPerson & { change: number })[] }
     | { kind: "bets"; winners: (FeedPerson & { won: number })[] }
     | { kind: "achievement"; player: FeedPerson; achievement: AchievementKind }
+    | { kind: "duel"; id: string; challenger: FeedPerson & { points: number }; opponent: FeedPerson & { points: number } }
   );
 
 export type FeedKind = FeedItem["kind"];
 
 /** A stable key for an item (React keys, anchors). */
 export function feedItemKey(item: FeedItem): string {
+  if (item.kind === "duel") return `duel-${item.id}`;
   return item.target ? `${item.kind}-${item.target.id}` : `${item.kind}-${item.gameweekNumber}-${item.at.getTime()}`;
 }
 

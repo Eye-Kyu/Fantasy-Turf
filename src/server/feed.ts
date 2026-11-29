@@ -18,6 +18,7 @@ import type { Actor } from "./actor";
 import { getCurrentSeason } from "./fantasy";
 import { getPriceMoves } from "./form";
 import { listGameweekGoals } from "./social";
+import { settledDuels } from "./duels";
 import { exactPredictors } from "./predictions";
 import { getTalkSummaries, type ReactionSummary, targetKey } from "./talk";
 
@@ -233,6 +234,12 @@ async function achievementItems(db: DbExecutor, q: SourceQuery): Promise<FeedIte
   }));
 }
 
+/** Duels decided when their gameweek locked. */
+async function duelItems(db: DbExecutor, q: SourceQuery): Promise<FeedItem[]> {
+  const rows = await settledDuels(db, { before: q.before, limit: q.limit });
+  return rows.map((d) => ({ kind: "duel", id: d.id, at: d.at, target: null, gameweekNumber: d.gameweekNumber, challenger: d.challenger, opponent: d.opponent }));
+}
+
 /** A feed item with what people made of it. */
 export type FeedEntry = FeedItem & { talk: { reactions: ReactionSummary; comments: number } | null };
 
@@ -252,7 +259,7 @@ export async function getFeed(db: DbExecutor, viewer: Actor, options: { before?:
   // One source after the other: inside a transaction they share a single connection.
   const sources = [
     await goals(db, q), await results(db, q), await fineItems(db, q), await transferItems(db, q),
-    await playerOfWeekItems(db, q, now), await goalOfWeekItems(db, q, now), await priceItems(db, q), await betItems(db, q), await achievementItems(db, q),
+    await playerOfWeekItems(db, q, now), await goalOfWeekItems(db, q, now), await priceItems(db, q), await betItems(db, q), await achievementItems(db, q), await duelItems(db, q),
   ];
   const page = mergeFeed(sources, FEED.PAGE_SIZE);
   return { items: await withTalk(db, page.items, viewer), nextBefore: page.nextBefore };

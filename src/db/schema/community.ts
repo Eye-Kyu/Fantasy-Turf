@@ -1,8 +1,9 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
-import { gameweeks } from "./calendar";
+import { check, index, integer, pgTable, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core";
+import { gameweeks, seasons } from "./calendar";
 import { createdAt, id, timestamptz } from "./columns";
-import { propTag } from "./enums";
+import { duelStatus, propTag } from "./enums";
+import { fantasySquads } from "./fantasy";
 import { matchEvents, matches } from "./matches";
 import { players, users } from "./people";
 
@@ -99,4 +100,61 @@ export const achievements = pgTable(
     earnedAt: timestamptz().notNull(),
   },
   (t) => [unique().on(t.playerId, t.kind, t.key), index().on(t.earnedAt)],
+);
+
+/**
+ * A fantasy duel: one manager challenges another for a gameweek; whoever's squad scores
+ * more wins (computed from the fantasy points, nothing stored). Challenged and answered
+ * before the gameweek's lineup deadline; one duel per pair per gameweek.
+ */
+export const duels = pgTable(
+  "duels",
+  {
+    id: id(),
+    gameweekId: uuid()
+      .notNull()
+      .references(() => gameweeks.id, { onDelete: "cascade" }),
+    challengerSquadId: uuid()
+      .notNull()
+      .references(() => fantasySquads.id, { onDelete: "cascade" }),
+    opponentSquadId: uuid()
+      .notNull()
+      .references(() => fantasySquads.id, { onDelete: "cascade" }),
+    status: duelStatus().notNull().default("PENDING"),
+    createdAt: createdAt(),
+    respondedAt: timestamptz(),
+  },
+  (t) => [
+    unique().on(t.gameweekId, t.challengerSquadId, t.opponentSquadId),
+    index().on(t.opponentSquadId),
+    check("duels_two_squads", sql`${t.challengerSquadId} <> ${t.opponentSquadId}`),
+  ],
+);
+
+/** A private fantasy table for a group of friends, joined with its code. */
+export const miniLeagues = pgTable("mini_leagues", {
+  id: id(),
+  seasonId: uuid()
+    .notNull()
+    .references(() => seasons.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  code: text().notNull().unique(),
+  ownerId: uuid()
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+});
+
+export const miniLeagueMembers = pgTable(
+  "mini_league_members",
+  {
+    leagueId: uuid()
+      .notNull()
+      .references(() => miniLeagues.id, { onDelete: "cascade" }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    joinedAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.leagueId, t.userId] }), index().on(t.userId)],
 );

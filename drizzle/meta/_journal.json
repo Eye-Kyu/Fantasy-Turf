@@ -155,6 +155,13 @@
       "when": 1795944818681,
       "tag": "0021_achievements",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795945309826,
+      "tag": "0022_duels_and_leagues",
+      "breakpoints": true
     }
   ]
 }

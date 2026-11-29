@@ -39,3 +39,5 @@ export const appealStatus = pgEnum("appeal_status", ["OPEN", "UPHELD", "REJECTED
 
 // Values come from src/lib/domain.ts (labels in src/lib/social.ts).
 export const propTag = pgEnum("prop_tag", PROP_TAGS);
+
+export const duelStatus = pgEnum("duel_status", ["PENDING", "ACCEPTED", "DECLINED"]);

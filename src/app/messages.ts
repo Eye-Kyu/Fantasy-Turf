@@ -67,6 +67,13 @@ const ERRORS = {
   "props-closed": "Props open at kick-off and close 48 hours later.",
   "props-not-played": "Only players in this match can give props.",
   "props-not-teammate": "Props go to a teammate on your side.",
+  "duel-closed": "Duels are for the open gameweek, before its deadline.",
+  "duel-invalid": "Pick another manager's squad (and have one of your own).",
+  "duel-exists": "You two already have a duel this gameweek.",
+  "duel-not-yours": "That duel isn't waiting for your answer.",
+  "league-not-found": "No league has that code. Check it and try again.",
+  "league-limit": "You're in as many leagues as you can be. Leave one first.",
+  "league-not-member": "That league is private. Join it with its code to see the table.",
 } as const;
 
 const NOTICES = {
@@ -112,6 +119,11 @@ const NOTICES = {
   "push-settings": "Notification settings saved.",
   prediction: "Prediction saved.",
   props: "Props given.",
+  "duel-sent": "Challenge sent.",
+  "duel-answered": "Duel answered.",
+  "league-created": "League created. Share its code with your friends.",
+  "league-joined": "You're in the league.",
+  "league-left": "You left the league.",
 } as const;
 
 /** The error text for a URL code, or null if the code is unknown. */

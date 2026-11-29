@@ -15,6 +15,9 @@ import { getFantasyLeaderboard, getSquadScores } from "@/server/fantasy-points";
 import { getPriceMoves, getRecentForm } from "@/server/form";
 import { FormBars, Notices, SubTabs } from "../components";
 import { LineupEditor } from "./lineup-editor";
+import { DuelsCard, LeaguesCard } from "./rivals";
+import { listMyDuels } from "@/server/duels";
+import { listMyLeagues } from "@/server/leagues";
 import { LiveRefresh } from "../live-refresh";
 import { CountUp } from "../count-up";
 import {
@@ -112,6 +115,9 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
   const captainId = lineup.find((e) => e.isCaptain)?.playerId;
   const captainTimes = chips.active === "TRIPLE_CAPTAIN" ? "triple" : "double";
   const countdown = open ? formatCountdown(teamsLockAt(open.kickoffAt), new Date()) : null;
+  const [myDuels, myLeagues] = tab === "points"
+    ? [await listMyDuels(db, { userId: user.userId, role: user.role }, season.id), await listMyLeagues(db, user.userId, season.id)]
+    : [[], []];
 
   return (
     <main>
@@ -227,6 +233,8 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
       {tab === "points" && (
         <div className="stack">
           {latest ? <LatestPoints latest={latest} standing={standing} /> : <div className="empty"><p>Points appear once a gameweek is locked.</p></div>}
+          <DuelsCard duels={myDuels} />
+          <LeaguesCard leagues={myLeagues} />
           <div className="row-links">
             <Link href="/fantasy/leaderboard" className="button ghost"><ListOrdered aria-hidden="true" />Fantasy leaderboard</Link>
             <Link href={`/fantasy/squads/${squad.id}`} className="button ghost"><History aria-hidden="true" />Past lineups</Link>

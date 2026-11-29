@@ -179,7 +179,8 @@ export class PictureError extends Error {
 /** A social action (comment, vote) was refused; `code` becomes a URL notice (see messages.ts). */
 export class SocialError extends Error {
   constructor(
-    readonly code: "comment-not-yours" | "vote-closed" | "vote-self" | "vote-not-played" | "prediction-closed" | "vote-own-goal" | "vote-not-a-goal" | "props-closed" | "props-not-played" | "props-not-teammate",
+    readonly code: "comment-not-yours" | "vote-closed" | "vote-self" | "vote-not-played" | "prediction-closed" | "vote-own-goal" | "vote-not-a-goal" | "props-closed" | "props-not-played" | "props-not-teammate"
+      | "duel-closed" | "duel-invalid" | "duel-exists" | "duel-not-yours" | "league-not-found" | "league-limit" | "league-not-member",
     message: string,
   ) {
     super(message);

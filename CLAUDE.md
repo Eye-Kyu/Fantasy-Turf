@@ -284,6 +284,13 @@ Social only: none of these change points, ratings or bets (`src/server/social.ts
   `lockGameweek`, re-awarded for that gameweek after a post-lock correction), and player of the week
   (when its vote closes, from the scheduled push work). New badges notify the player and appear in the
   feed (social target `ACHIEVEMENT`), on the profile and the player card.
+- **Duels** (`src/server/duels.ts`): challenge another manager from the head-to-head page for the open
+  gameweek; they accept or decline before its lineup deadline; one duel per pair per gameweek. The higher
+  fantasy score wins (computed, not stored), shown on the fantasy Points tab and in the feed once locked.
+- **Mini-leagues** (`src/server/leagues.ts`): private fantasy tables. Create one, share its 6-character
+  code or `/fantasy/leagues/join/[code]` link (WhatsApp button); the table is the season standings cut to
+  members, visible only to them. Up to 20 leagues each; an owner leaving hands it to the longest member,
+  the last one out closes it.
 - **Gameweek in review** on the gameweek page once it has kicked off (`src/server/recap.ts`):
   results, player of the week, top scorer, top assists, most points, best fantasy squad (once
   locked) and fines, as a WhatsApp message (`gameweekRecapText` in `src/lib/share.ts`) and a
@@ -353,6 +360,8 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `goal_of_week_votes` | One goal of the week vote per user per gameweek (a goal event) |
 | `props` | One props tag per giver per match, to a teammate on their side |
 | `achievements` | Badges earned: player, kind, key (career, season, match or gameweek), the gameweek that earned it |
+| `duels` | Fantasy duels: gameweek, challenger and opponent squads, status (pending, accepted, declined) |
+| `mini_leagues`, `mini_league_members` | Private fantasy tables per season (name, join code, owner) and who is in them |
 | `notifications` | In-app notifications (kind, text, link, read time) shown under the masthead bell; `pushed_at` once handed to push, `dedupe_key` for scheduled reminders |
 | `push_subscriptions`, `push_mutes` | Devices that turned on phone notifications (endpoint and keys), and the notification groups a person muted |
 

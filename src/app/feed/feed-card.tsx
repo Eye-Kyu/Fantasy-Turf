@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeftRight, Award, Coins, Flag, Gavel, Goal, MessageCircle, Star, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Award, Coins, Swords, Flag, Gavel, Goal, MessageCircle, Star, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
 import { ACHIEVEMENT_INFO } from "@/lib/achievements";
 import type { FeedItem, FeedKind, FeedPerson } from "@/lib/feed";
 import { feedItemKey } from "@/lib/feed";
@@ -12,7 +12,7 @@ import { reactionAction } from "../social/actions";
 import { ReactionBar } from "../social/reaction-bar";
 
 const ICON: Record<FeedKind, LucideIcon> = {
-  goal: Goal, result: Flag, fine: Gavel, transfer: ArrowLeftRight, potw: Star, gotw: Trophy, prices: TrendingUp, bets: Coins, achievement: Award,
+  goal: Goal, result: Flag, fine: Gavel, transfer: ArrowLeftRight, potw: Star, gotw: Trophy, prices: TrendingUp, bets: Coins, achievement: Award, duel: Swords,
 };
 
 function Who({ person }: { person: FeedPerson }) {
@@ -47,6 +47,7 @@ function faces(item: FeedItem): FeedPerson[] {
     case "prices": return [...item.risers, ...item.fallers].slice(0, 3);
     case "bets": return item.winners;
     case "achievement": return [item.player];
+    case "duel": return [item.challenger, item.opponent];
   }
 }
 
@@ -96,6 +97,12 @@ function Headline({ item }: { item: FeedItem }) {
       const info = ACHIEVEMENT_INFO[item.achievement];
       return <><Who person={item.player} /> earned a badge: <span aria-hidden="true">{info.emoji}</span> <strong>{info.label}</strong><span className="feed-sub">{info.description}</span></>;
     }
+    case "duel": {
+      const [winner, loser] = item.challenger.points >= item.opponent.points ? [item.challenger, item.opponent] : [item.opponent, item.challenger];
+      return winner.points === loser.points
+        ? <>Duel drawn: <Who person={item.challenger} /> and <Who person={item.opponent} /> both scored {winner.points}</>
+        : <><Who person={winner} /> beat <Who person={loser} /> in their duel <span className="feed-score"><strong>{winner.points}–{loser.points}</strong></span></>;
+    }
     case "bets":
       return (
         <span>
@@ -123,6 +130,7 @@ function openHref(item: FeedItem, inThread: boolean): string | null {
     case "gotw": return inThread ? `/gameweeks/${item.gameweekId}#goal-vote` : targetHref(item.target!);
     case "prices": return "/fantasy?tab=transfers";
     case "bets": return "/bets";
+    case "duel": return "/fantasy?tab=points#duels";
     case "achievement": return inThread ? `/players/${item.player.playerId}` : targetHref(item.target!);
   }
 }
@@ -130,7 +138,7 @@ function openHref(item: FeedItem, inThread: boolean): string | null {
 /** What the card's tap target says to a screen reader. */
 const OPEN_LABEL: Record<FeedKind, string> = {
   goal: "Open the goal", result: "Open the match", fine: "Open the fine", transfer: "Open the transfer",
-  potw: "Open the vote", achievement: "Open the badge", gotw: "Open the goal", prices: "Open the market", bets: "Open bets",
+  potw: "Open the vote", achievement: "Open the badge", duel: "Open your duels", gotw: "Open the goal", prices: "Open the market", bets: "Open bets",
 };
 
 /**

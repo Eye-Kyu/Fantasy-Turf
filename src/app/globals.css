@@ -1094,3 +1094,11 @@ button.prop-tag.mine { background: var(--color-accent); color: var(--color-accen
   box-shadow: inset 0 0 0 1px var(--color-gold);
 }
 .badge-emoji { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--color-paper-2); font-size: var(--text-md); }
+
+/* ---------- Duels and mini-leagues ---------- */
+.league-forms { display: grid; gap: var(--space-sm); }
+@media (min-width: 40rem) { .league-forms { grid-template-columns: 1fr 1fr; } }
+.inline-form { display: flex; align-items: flex-end; gap: var(--space-xs); }
+.inline-form label { flex: 1; display: grid; gap: var(--space-3xs); }
+.inline-form input { width: 100%; }
+.league-code { font-family: var(--font-display); font-size: var(--text-2xl); letter-spacing: 0.12em; }

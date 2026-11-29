@@ -270,4 +270,14 @@ export const goalVoteSchema = z.object({ gameweekId: z.uuid(), eventId: z.uuid()
 
 export const propsSchema = z.object({ matchId: z.uuid(), playerId: z.uuid(), tag: z.enum(PROP_TAGS) });
 
+export const challengeSchema = z.object({ opponentSquadId: z.uuid(), back: localPath });
+
+export const duelResponseSchema = z.object({ duelId: z.uuid(), accept: z.enum(["true", "false"]).transform((v) => v === "true") });
+
+export const leagueNameSchema = z.object({ name: z.string().trim().min(3).max(40) });
+
+export const leagueCodeSchema = z.object({ code: z.string().trim().min(4).max(10).regex(/^[A-Za-z0-9]+$/) });
+
+export const leagueIdSchema = z.object({ leagueId: z.uuid() });
+
 export const predictionSchema = z.object({ matchId: z.uuid(), side1: predictedGoals, side2: predictedGoals, back: localPath });
