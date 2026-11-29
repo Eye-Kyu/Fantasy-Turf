@@ -13,6 +13,8 @@ import {
   ViolationExistsError,
 } from "@/server/errors";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { runPushWork } from "@/server/push-runner";
 import { STAY_FIELD, wantsStay } from "@/lib/forms";
 
 /** The URL error code for an error a service throws on purpose, or null for anything else. */
@@ -73,6 +75,8 @@ export async function runFormAction<T>(
     if (code) redirect(`${page}${join}error=${code}${anchor}`);
     throw error;
   }
+  // Whatever the change notified people about goes to their phones once the response is sent.
+  after(() => runPushWork().catch((error) => console.error("Push delivery failed", error)));
   revalidatePath(page!.split("?")[0]!);
   if (wantsStay(formData)) return;
   redirect(`${page}${join}saved=${options.notice}${anchor}`);

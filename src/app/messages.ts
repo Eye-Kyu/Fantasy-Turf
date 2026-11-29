@@ -103,6 +103,7 @@ const NOTICES = {
   comment: "Comment posted.",
   "comment-removed": "Comment removed.",
   vote: "Vote saved.",
+  "push-settings": "Notification settings saved.",
 } as const;
 
 /** The error text for a URL code, or null if the code is unknown. */

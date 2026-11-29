@@ -10,6 +10,8 @@ import { getCurrentUser, toActor } from "@/server/current-user";
 import { getFantasyLeaderboard } from "@/server/fantasy-points";
 import { getFeed } from "@/server/feed";
 import { getGameweekRecap } from "@/server/recap";
+import { runPushWorkOccasionally } from "@/server/push-runner";
+import { after } from "next/server";
 import { InstallButton } from "./app-shell";
 import { Notices, Shirt } from "./components";
 import { CountUp } from "./count-up";
@@ -53,6 +55,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const db = getDb();
   const now = new Date();
   const actor = toActor(user);
+  // Reminders go out even where nothing calls the schedule: the home page nudges it now and then.
+  after(() => runPushWorkOccasionally().catch((error) => console.error("Push work failed", error)));
   const [season] = await listSeasons(db);
   const weeks = season ? await listGameweeks(db, season.id) : [];
   const current = pickHomeGameweek(weeks, now, SOCIAL.VOTE_WINDOW_HOURS);

@@ -7,27 +7,36 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import { notifications, players } from "@/db/schema";
 
-export type NotificationKind = "fined" | "fine-voided" | "bets-settled" | "comment" | "mention" | "appeal" | "appeal-resolved" | "gameweek-locked";
+export type { NotificationKind } from "@/lib/notification-kinds";
+import type { NotificationKind } from "@/lib/notification-kinds";
 
 /** How many notifications the bell lists; older ones stay in the table. */
 export const NOTIFICATION_LIST_SIZE = 20;
 
-/** Sends one notification to each user (duplicates and nulls are dropped). */
+/**
+ * Sends one notification to each user (duplicates and nulls are dropped). A scheduled
+ * reminder passes `dedupe`, a key per user: a user who already has that key is skipped,
+ * so the reminder goes out once however often the schedule runs.
+ */
 export async function notify(
   db: DbExecutor,
   userIds: readonly (string | null | undefined)[],
-  note: { kind: NotificationKind; text: string; href: string },
+  note: { kind: NotificationKind; text: string; href: string; dedupe?: (userId: string) => string },
 ): Promise<void> {
   const unique = [...new Set(userIds.filter((id): id is string => Boolean(id)))];
   if (unique.length === 0) return;
-  await db.insert(notifications).values(unique.map((userId) => ({ userId, ...note })));
+  const { dedupe, ...line } = note;
+  await db
+    .insert(notifications)
+    .values(unique.map((userId) => ({ userId, ...line, dedupeKey: dedupe?.(userId) ?? null })))
+    .onConflictDoNothing({ target: notifications.dedupeKey });
 }
 
 /** Notifies the people behind the given player profiles (players without an account are skipped). */
 export async function notifyPlayers(
   db: DbExecutor,
   playerIds: readonly string[],
-  note: { kind: NotificationKind; text: string; href: string },
+  note: { kind: NotificationKind; text: string; href: string; dedupe?: (userId: string) => string },
 ): Promise<void> {
   if (playerIds.length === 0) return;
   const rows = await db.select({ userId: players.userId }).from(players).where(inArray(players.id, [...playerIds]));
