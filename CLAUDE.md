@@ -240,6 +240,17 @@ a "teams are set" message on the teams page, a result summary and a PNG result c
 each match page (`src/lib/share.ts`). Automatic RSVP polls are not built; organizers get an RSVP nudge message to paste instead. In-app
 notifications (the masthead bell, `/notifications`) cover fines, appeals, comments on your matches, a gameweek going final and settled bets.
 
+**Phone notifications** (decided: Web Push, free, no WhatsApp API): every notification is also
+pushed to the person's subscribed devices once (`notifications.pushedAt`), unless they muted its
+group (reminders, talk, results, fines; `PUSH_GROUPS` in `src/lib/notification-kinds.ts`). VAPID and
+the aes128gcm encryption are done with Node's crypto in `src/lib/push.ts` (no dependency; tested
+against RFC 8291's example). Delivery runs after every form action (`after()`), from
+`/api/cron/push` (call every 10-15 minutes with `Bearer $CRON_SECRET`) and at most every 5 minutes
+from home page views (`src/server/push-runner.ts`). Scheduled reminders (`queueReminders` in
+`src/server/push.ts`, each once per person via `notifications.dedupeKey`): RSVP nudge 6 hours before
+the lock, fantasy deadline 2 hours before it, "teams are out" at the lock, "kick-off in an hour".
+Keys come from `npm run push:keys`; without them push is off. iPhones need the app installed.
+
 ## Social features
 
 Social only: none of these change points, ratings or bets (`src/server/social.ts`, rules in
@@ -320,7 +331,8 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `player_of_week_votes` | One player of the week vote per user per gameweek |
 | `attendance_audit_logs` | Organizer changes to someone else's RSVP or attendance: who, when, before and after |
 | `fine_appeals` | One appeal per fine: reason, status (open, upheld, rejected), who decided and their reply |
-| `notifications` | In-app notifications (kind, text, link, read time) shown under the masthead bell |
+| `notifications` | In-app notifications (kind, text, link, read time) shown under the masthead bell; `pushed_at` once handed to push, `dedupe_key` for scheduled reminders |
+| `push_subscriptions`, `push_mutes` | Devices that turned on phone notifications (endpoint and keys), and the notification groups a person muted |
 
 ## Tech stack (local-first)
 
