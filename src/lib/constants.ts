@@ -77,6 +77,9 @@ export const MAX_ADJUSTMENT_POINTS = 100;
  */
 export const SOCIAL = { COMMENT_MAX_LENGTH: 280, VOTE_WINDOW_HOURS: 48 } as const;
 
+/** The home feed (src/lib/feed.ts): how many items one page shows before "Show more". */
+export const FEED = { PAGE_SIZE: 20 } as const;
+
 /**
  * Money in the fantasy game is in millions (M). A squad's total price may not exceed this.
  * It was 50M for 6 players; migration 0013 gave existing squads the extra 17M in the bank.

@@ -52,7 +52,7 @@ export async function getGameweekRecap(db: DbExecutor, gameweekId: string, now =
   for (const { id } of matchIds) {
     const { match, teams, events } = await getMatchView(db, id);
     const score = tallyScore(events, teams.map((t) => t.id));
-    results.push({ matchNumber: match.number, teams: teams.map((t) => ({ name: t.name, goals: score[t.id] ?? 0 })) });
+    results.push({ matchNumber: match.number, matchId: id, teams: teams.map((t) => ({ name: t.name, goals: score[t.id] ?? 0 })) });
   }
 
   const { rows } = await getGameweekPoints(db, gameweekId);

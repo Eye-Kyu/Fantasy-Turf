@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCountdown, formatKickoff, parseNairobiDateTime, toNairobiInput } from "./time";
+import { formatAgo, formatCountdown, formatKickoff, parseNairobiDateTime, toNairobiInput } from "./time";
 
 describe("Nairobi time", () => {
   it("reads a form time as UTC+3", () => {
@@ -29,5 +29,20 @@ describe("toNairobiInput and formatCountdown", () => {
     expect(formatCountdown(new Date("2026-11-28T10:35:00Z"), now)).toBe("35m");
     expect(formatCountdown(new Date("2026-12-01T14:00:00Z"), now)).toBe("3d 4h");
     expect(formatCountdown(new Date("2026-11-28T09:59:00Z"), now)).toBeNull();
+  });
+});
+
+describe("formatAgo", () => {
+  const now = new Date("2026-11-28T13:00:00Z");
+  const before = (ms: number) => new Date(now.getTime() - ms);
+  it("counts minutes, hours and days, then gives the date", () => {
+    expect(formatAgo(before(30_000), now)).toBe("just now");
+    expect(formatAgo(before(5 * 60_000), now)).toBe("5m ago");
+    expect(formatAgo(before(3 * 3600_000), now)).toBe("3h ago");
+    expect(formatAgo(before(2 * 86_400_000), now)).toBe("2d ago");
+    expect(formatAgo(before(10 * 86_400_000), now)).toBe("18 Nov");
+  });
+  it("reads a moment in the future as just now", () => {
+    expect(formatAgo(new Date(now.getTime() + 60_000), now)).toBe("just now");
   });
 });

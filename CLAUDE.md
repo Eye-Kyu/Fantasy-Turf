@@ -261,6 +261,14 @@ Social only: none of these change points, ratings or bets (`src/server/social.ts
   PNG at `/api/gameweeks/[id]/card`.
 - **Revealed squads**: any manager's lineup for a gameweek whose deadline has passed, from the
   fantasy leaderboard (`/fantasy/squads/[id]`); the open gameweek stays private.
+- **Home**: one raised **game-day card** for the gameweek that kicked off in the last 48 hours,
+  else the next one (`pickHomeGameweek`), in four phases (`homePhase` in `src/lib/gameweek.ts`):
+  RSVP and pick your team until the lock, teams out and bets until kick-off, live for 3 hours
+  (`LIVE_HOURS`, or until the gameweek locks), then results and the vote. Below it **the touchline**,
+  a feed of goals, results, fines, transfers, player of the week, price moves and bet winners,
+  newest first, each with reactions and a comment count (`src/server/feed.ts`, merged and paged by
+  `mergeFeed` in `src/lib/feed.ts`, `FEED.PAGE_SIZE` per page, "Show earlier" pages by time).
+  Goals, transfers and fines have their thread at `/talk/[type]/[id]`; matches and gameweeks keep theirs.
 - **Masthead**: signed in, the top bar shows the player's own name and picture, which open the Me menu
   (profile, bets, notifications, sign out). Four sections: Home, Games, Fantasy, Table; Table holds
   points, awards and players as tabs (`TableNav` in `src/app/components.tsx`).
@@ -414,3 +422,4 @@ in `.env` at it. Never edit an applied migration; change the schema and run
     personal gameweek summary, rank movement, head-to-head (`/fantasy/compare`), price movers and form (`src/server/form.ts`);
     live refresh on match and fantasy pages; pending presses, toasts, micro-animations, offline banner, install button.
     Drag-and-drop sorting, mini-leagues, Swahili copy and the server-side launch items (HTTPS, rate limits, backups) were left out.
+15. Home feed (done): the phased game-day card and the touchline feed on `/`, with `/talk/[type]/[id]` threads

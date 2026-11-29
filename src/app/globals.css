@@ -915,3 +915,59 @@ a.mention:hover { text-decoration: underline; }
 .comment-box > button { min-height: var(--control-h); padding: 0 var(--space-md); }
 .mention-list { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
 .reactions.compact button.reaction { min-height: 30px; padding: 0 var(--space-xs); font-size: var(--text-sm); }
+
+/* ---------- Home: your standing, the game-day card, the feed ---------- */
+
+.home-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+a.standing { text-decoration: none; padding: var(--space-xs) var(--space-md); border-radius: var(--radius-pill); background: var(--color-paper-3); font-size: var(--text-md); }
+a.standing:hover { background: var(--color-paper-2); }
+.gameday { max-width: 44rem; }
+.gameday .next-match-gw strong { font-size: var(--text-figure); }
+.gd-when { display: flex; gap: var(--space-sm); align-items: center; margin: 0; font-weight: 700; }
+.gd-when .lucide { color: var(--color-card-muted); }
+.gd-when small { display: block; font-weight: 500; color: var(--color-card-muted); font-size: var(--text-sm); }
+.gd-going { display: flex; align-items: center; gap: var(--space-sm); margin: 0; font-weight: 700; --face-ring: var(--color-card); }
+.gd-going .lucide { color: var(--color-card-muted); }
+.gd-quiet { color: var(--color-card-muted); margin: 0; }
+.gd-results { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+.gd-results li, .gd-results a {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm);
+  color: var(--color-card-ink); text-decoration: none; font-weight: 700;
+}
+.gd-results li { padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-inner); background: var(--color-card-rule); }
+.gd-results a { flex: 1; }
+.gd-results strong { font-family: var(--font-display); font-size: var(--text-xl); font-variant-numeric: lining-nums tabular-nums; }
+.gd-highlights { display: grid; gap: var(--space-2xs); margin: 0; }
+.gd-highlights div { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-sm); }
+.gd-highlights dt { color: var(--color-card-muted); font-weight: 700; font-size: var(--text-sm); }
+.gd-highlights dd { margin: 0; font-weight: 700; }
+.gd-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+.gd-actions .next-match-go { margin-left: auto; }
+.next-match a.button.ghost { color: var(--color-card-ink); border-color: var(--color-card-ink); }
+.next-match a.button.ghost:hover { background: var(--color-card-rule); }
+
+.feed { max-width: 44rem; }
+.feed-list { display: grid; gap: var(--space-sm); }
+.feed-card {
+  display: grid; gap: var(--space-sm); padding: var(--space-md); border-radius: var(--radius-card); background: var(--color-paper-2);
+  animation: rise var(--dur-long) var(--ease-out) both;
+}
+.feed-top { display: flex; gap: var(--space-sm); align-items: flex-start; }
+.feed-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--color-paper-3); flex-shrink: 0; }
+.feed-text { display: grid; gap: var(--space-3xs); min-width: 0; }
+.feed-headline { margin: 0; font-size: var(--text-md); line-height: 1.35; }
+.feed-who { text-decoration: none; }
+.feed-who:hover { text-decoration: underline; text-decoration-color: var(--color-accent); }
+.feed-sub { display: block; color: var(--color-muted); font-size: var(--text-sm); font-weight: 500; margin-top: var(--space-3xs); }
+.feed-score strong { font-family: var(--font-display); font-size: var(--text-xl); margin-inline: var(--space-2xs); font-variant-numeric: lining-nums tabular-nums; }
+.feed-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3xs); margin: 0; }
+.feed-meta .lucide { width: 14px; height: 14px; }
+.feed-meta a { color: var(--color-muted); }
+.feed-goal .feed-icon, .feed-goal .feed-meta .lucide { color: var(--color-gold); }
+.feed-fine .feed-meta .lucide { color: var(--color-loss); }
+.feed-potw .feed-meta .lucide { color: var(--color-gold); }
+.feed-talk { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs); }
+.feed-comments { display: inline-flex; align-items: center; gap: var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); text-decoration: none; }
+.feed-comments:hover { color: var(--color-ink); }
+.feed-more { justify-self: start; }
+.feed-card .face-stack { --face-ring: var(--color-paper-2); }

@@ -54,3 +54,18 @@ export function formatCountdown(target: Date, now: Date): string | null {
   if (hours > 0) return `${hours}h ${mins}m`;
   return `${mins}m`;
 }
+
+/**
+ * "just now", "5m ago", "3h ago", "2d ago", and the date itself after a week: how long ago
+ * something happened, for the feed. A moment in the future reads as "just now".
+ */
+export function formatAgo(date: Date, now: Date): string {
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE, day: "numeric", month: "short" }).format(date);
+}

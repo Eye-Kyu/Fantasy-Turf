@@ -14,7 +14,7 @@ export const FORM_LENGTH = 5;
 /** The season's locked gameweeks, newest first, up to `limit`. */
 async function lockedGameweeks(db: DbExecutor, seasonId: string, limit: number) {
   return db
-    .select({ id: gameweeks.id, number: gameweeks.number })
+    .select({ id: gameweeks.id, number: gameweeks.number, lockedAt: gameweeks.lockedAt })
     .from(gameweeks)
     .where(and(eq(gameweeks.seasonId, seasonId), isNotNull(gameweeks.lockedAt)))
     .orderBy(desc(gameweeks.number))
@@ -49,9 +49,9 @@ export interface PriceMove {
  * How prices moved when the latest gameweek locked: the biggest risers and fallers, from
  * the rating history (price follows rating, see priceFromRating). Unchanged prices are left out.
  */
-export async function getPriceMoves(db: DbExecutor, seasonId: string, limit = 3): Promise<{ gameweekNumber: number | null; risers: PriceMove[]; fallers: PriceMove[] }> {
+export async function getPriceMoves(db: DbExecutor, seasonId: string, limit = 3): Promise<{ gameweekNumber: number | null; lockedAt: Date | null; risers: PriceMove[]; fallers: PriceMove[] }> {
   const [latest] = await lockedGameweeks(db, seasonId, 1);
-  if (!latest) return { gameweekNumber: null, risers: [], fallers: [] };
+  if (!latest) return { gameweekNumber: null, lockedAt: null, risers: [], fallers: [] };
   const rows = await db
     .select({ playerId: playerRatings.playerId, displayName: players.displayName, ratingBefore: playerRatings.ratingBefore, rating: playerRatings.rating })
     .from(playerRatings)
@@ -64,6 +64,7 @@ export async function getPriceMoves(db: DbExecutor, seasonId: string, limit = 3)
     .filter((m) => m.before !== m.after);
   return {
     gameweekNumber: latest.number,
+    lockedAt: latest.lockedAt,
     risers: moves.filter((m) => m.after > m.before).sort((a, b) => b.after - b.before - (a.after - a.before)).slice(0, limit),
     fallers: moves.filter((m) => m.after < m.before).sort((a, b) => a.after - a.before - (b.after - b.before)).slice(0, limit),
   };

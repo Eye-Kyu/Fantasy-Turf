@@ -26,9 +26,10 @@ function CommentText({ comment }: { comment: TalkComment }) {
 /**
  * Reactions and the comment thread for one social target, with the box to add to it.
  * `page` is where the forms come back to; the block is anchored at `anchor` so they land
- * right here. Pass `title` to draw it as its own card, or leave it out inside another card.
+ * right here. Pass `title` to draw it as its own card, or leave it out inside another card;
+ * `withReactions={false}` when the reactions are already shown just above (a feed card).
  */
-export function Talk({ target, talk, page, anchor = "talk", people, title, placeholder }: {
+export function Talk({ target, talk, page, anchor = "talk", people, title, placeholder, withReactions = true }: {
   target: SocialTarget;
   talk: TalkView;
   page: string;
@@ -36,11 +37,12 @@ export function Talk({ target, talk, page, anchor = "talk", people, title, place
   people: readonly { playerId: string; displayName: string }[];
   title?: string;
   placeholder?: string;
+  withReactions?: boolean;
 }) {
   const back = `${page}#${anchor}`;
   const body = (
     <>
-      <ReactionBar targetType={target.type} targetId={target.id} back={back} reactions={talk.reactions} action={reactionAction} />
+      {withReactions && <ReactionBar targetType={target.type} targetId={target.id} back={back} reactions={talk.reactions} action={reactionAction} />}
       {talk.comments.length > 0 && (
         <ul className="plain comments">
           {talk.comments.map((comment) => (
