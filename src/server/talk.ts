@@ -5,7 +5,7 @@
  */
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
-import { fantasySquads, fines, gameDayTeamPlayers, gameweeks, matchEvents, matches, players, socialComments, socialReactions, transfers } from "@/db/schema";
+import { achievements, fantasySquads, fines, gameDayTeamPlayers, gameweeks, matchEvents, matches, players, socialComments, socialReactions, transfers } from "@/db/schema";
 import { can } from "@/lib/auth/permissions";
 import type { Reaction, SocialTarget } from "@/lib/domain";
 import { shirtName } from "@/lib/names";
@@ -65,6 +65,15 @@ async function describeTarget(db: DbExecutor, target: SocialTarget): Promise<{ l
       const [gameweek] = await db.select({ number: gameweeks.number }).from(gameweeks).where(eq(gameweeks.id, target.id));
       if (!gameweek) throw new NotFoundError("Gameweek");
       return { label: `Gameweek ${gameweek.number}`, owners: [] };
+    }
+    case "ACHIEVEMENT": {
+      const [badge] = await db
+        .select({ userId: players.userId, name: players.displayName })
+        .from(achievements)
+        .innerJoin(players, eq(players.id, achievements.playerId))
+        .where(eq(achievements.id, target.id));
+      if (!badge) throw new NotFoundError("Achievement");
+      return { label: `${shirtName(badge.name)}'s badge`, owners: [badge.userId] };
     }
   }
 }

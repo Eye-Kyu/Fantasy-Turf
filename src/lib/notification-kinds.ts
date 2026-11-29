@@ -4,7 +4,7 @@
  */
 export type NotificationKind =
   | "fined" | "fine-voided" | "appeal" | "appeal-resolved"
-  | "bets-settled" | "gameweek-locked"
+  | "bets-settled" | "gameweek-locked" | "achievement"
   | "comment" | "mention" | "props"
   | "rsvp-reminder" | "deadline" | "teams-out" | "kickoff-soon";
 
@@ -12,7 +12,7 @@ export type NotificationKind =
 export const PUSH_GROUPS = {
   reminders: { label: "Game-day reminders", detail: "RSVP, fantasy deadline, teams out, kick-off soon", kinds: ["rsvp-reminder", "deadline", "teams-out", "kickoff-soon"] },
   talk: { label: "Comments and mentions", detail: "Mentions, talk on your things, props from teammates", kinds: ["comment", "mention", "props"] },
-  results: { label: "Results and bets", detail: "A gameweek goes final, your bets settle", kinds: ["gameweek-locked", "bets-settled"] },
+  results: { label: "Results, bets and badges", detail: "A gameweek goes final, your bets settle, you earn a badge", kinds: ["gameweek-locked", "bets-settled", "achievement"] },
   fines: { label: "Fines and appeals", detail: "You are fined, a fine is voided, appeals", kinds: ["fined", "fine-voided", "appeal", "appeal-resolved"] },
 } as const satisfies Record<string, { label: string; detail: string; kinds: readonly NotificationKind[] }>;
 

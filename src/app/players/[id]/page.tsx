@@ -1,4 +1,4 @@
-import { CalendarDays, Camera, Gavel, Handshake, HeartHandshake, Sparkles, UserPen } from "lucide-react";
+import { Award, CalendarDays, Camera, Gavel, Handshake, HeartHandshake, Sparkles, UserPen } from "lucide-react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -12,6 +12,8 @@ import { getPictureVersion } from "@/server/pictures";
 import { getPartnerships } from "@/server/stats";
 import { getPlayerProps } from "@/server/props";
 import { PropBadges } from "../prop-badges";
+import { getPlayerAchievements } from "@/server/achievements";
+import { Badges } from "../badges";
 import { SHIRT_NAME_MAX, shirtName } from "@/lib/names";
 import { FineList, Notices } from "../../components";
 import { removePictureAction, setTraitsAction, updateProfileAction, uploadPictureAction } from "../actions";
@@ -40,6 +42,7 @@ export default async function PlayerProfilePage({
   const pictureVersion = await getPictureVersion(db, id);
   const partnerships = await getPartnerships(db, { playerId: id, limit: 5 });
   const kudos = await getPlayerProps(db, id);
+  const badges = await getPlayerAchievements(db, id);
   const [season] = await listSeasons(db);
   const seasonStats = season ? (await getSeasonTotals(db, season.id)).find((row) => row.playerId === id) : undefined;
   const ownedTraitIds = new Set(profile.traits.map((trait) => trait.id));
@@ -63,6 +66,12 @@ export default async function PlayerProfilePage({
         </dl>
       </section>
       <Notices error={error} saved={saved} />
+      {badges.length > 0 && (
+        <section className="card" aria-labelledby="badges-head">
+          <h2 id="badges-head"><Award aria-hidden="true" />Badges</h2>
+          <Badges badges={badges} />
+        </section>
+      )}
       {kudos.length > 0 && (
         <section className="card" aria-labelledby="props-head">
           <h2 id="props-head"><HeartHandshake aria-hidden="true" />Props from teammates</h2>

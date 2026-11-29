@@ -7,8 +7,9 @@ import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "drizzle-
 import { alias } from "drizzle-orm/pg-core";
 import type { DbExecutor } from "@/db/client";
 import {
-  bets, fantasySquads, fines, gameDayTeams, gameweeks, goalOfWeekVotes, matchEvents, matches, playerOfWeekVotes, players, transfers, violationTypes,
+  achievements, bets, fantasySquads, fines, gameDayTeams, gameweeks, goalOfWeekVotes, matchEvents, matches, playerOfWeekVotes, players, transfers, violationTypes,
 } from "@/db/schema";
+import type { AchievementKind } from "@/lib/achievements";
 import { FEED, SOCIAL } from "@/lib/constants";
 import type { SocialTarget } from "@/lib/domain";
 import { type FeedItem, mergeFeed } from "@/lib/feed";
@@ -216,6 +217,22 @@ async function betItems(db: DbExecutor, q: SourceQuery): Promise<FeedItem[]> {
   return items;
 }
 
+/** Badges players earned. */
+async function achievementItems(db: DbExecutor, q: SourceQuery): Promise<FeedItem[]> {
+  const rows = await db
+    .select({ id: achievements.id, at: achievements.earnedAt, kind: achievements.kind, gameweekNumber: gameweeks.number, playerId: players.id, name: players.displayName })
+    .from(achievements)
+    .innerJoin(players, eq(players.id, achievements.playerId))
+    .innerJoin(gameweeks, eq(gameweeks.id, achievements.gameweekId))
+    .where(and(q.before ? lt(achievements.earnedAt, q.before) : undefined, q.id ? eq(achievements.id, q.id) : undefined))
+    .orderBy(desc(achievements.earnedAt))
+    .limit(q.limit);
+  return rows.map((r) => ({
+    kind: "achievement", at: r.at, target: { type: "ACHIEVEMENT", id: r.id }, gameweekNumber: r.gameweekNumber,
+    player: { playerId: r.playerId, name: r.name }, achievement: r.kind as AchievementKind,
+  }));
+}
+
 /** A feed item with what people made of it. */
 export type FeedEntry = FeedItem & { talk: { reactions: ReactionSummary; comments: number } | null };
 
@@ -235,7 +252,7 @@ export async function getFeed(db: DbExecutor, viewer: Actor, options: { before?:
   // One source after the other: inside a transaction they share a single connection.
   const sources = [
     await goals(db, q), await results(db, q), await fineItems(db, q), await transferItems(db, q),
-    await playerOfWeekItems(db, q, now), await goalOfWeekItems(db, q, now), await priceItems(db, q), await betItems(db, q),
+    await playerOfWeekItems(db, q, now), await goalOfWeekItems(db, q, now), await priceItems(db, q), await betItems(db, q), await achievementItems(db, q),
   ];
   const page = mergeFeed(sources, FEED.PAGE_SIZE);
   return { items: await withTalk(db, page.items, viewer), nextBefore: page.nextBefore };
@@ -243,12 +260,12 @@ export async function getFeed(db: DbExecutor, viewer: Actor, options: { before?:
 
 /**
  * The feed item behind a social target that has its own page (`/talk/...`): a goal, a
- * transfer or a fine. Null if there is no such item (or the goal was voided).
+ * transfer, a fine or a badge. Null if there is no such item (or the goal was voided).
  */
 export async function getFeedItem(db: DbExecutor, target: SocialTarget, viewer: Actor): Promise<FeedEntry | null> {
   const q = { limit: 1, id: target.id };
   const loaders: Partial<Record<SocialTarget["type"], () => Promise<FeedItem[]>>> = {
-    EVENT: () => goals(db, q), TRANSFER: () => transferItems(db, q), FINE: () => fineItems(db, q),
+    EVENT: () => goals(db, q), TRANSFER: () => transferItems(db, q), FINE: () => fineItems(db, q), ACHIEVEMENT: () => achievementItems(db, q),
   };
   const items = (await loaders[target.type]?.()) ?? [];
   return items[0] ? (await withTalk(db, items, viewer))[0]! : null;

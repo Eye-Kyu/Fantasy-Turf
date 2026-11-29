@@ -278,6 +278,12 @@ Social only: none of these change points, ratings or bets (`src/server/social.ts
   gives one teammate on the same side a tag (`PROP_TAGS`: The Wall, Engine, Magic feet, Leader,
   Sniper, Vision), changeable; the teammate is notified when it changes. Badges collect on the
   profile and player card.
+- **Achievements** (rules in `src/lib/achievements.ts`, awarding in `src/server/achievements.ts`): badges
+  stored once per player, kind and key: first goal, hat-trick (per match), 10 goals and 10 assists in a
+  season, 5 gameweeks in a row, 10 appearances, man of the match, perfect prediction week (awarded inside
+  `lockGameweek`, re-awarded for that gameweek after a post-lock correction), and player of the week
+  (when its vote closes, from the scheduled push work). New badges notify the player and appear in the
+  feed (social target `ACHIEVEMENT`), on the profile and the player card.
 - **Gameweek in review** on the gameweek page once it has kicked off (`src/server/recap.ts`):
   results, player of the week, top scorer, top assists, most points, best fantasy squad (once
   locked) and fines, as a WhatsApp message (`gameweekRecapText` in `src/lib/share.ts`) and a
@@ -346,6 +352,7 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `match_predictions` | One score prediction per person per match (side 1 and side 2 goals), until kick-off |
 | `goal_of_week_votes` | One goal of the week vote per user per gameweek (a goal event) |
 | `props` | One props tag per giver per match, to a teammate on their side |
+| `achievements` | Badges earned: player, kind, key (career, season, match or gameweek), the gameweek that earned it |
 | `notifications` | In-app notifications (kind, text, link, read time) shown under the masthead bell; `pushed_at` once handed to push, `dedupe_key` for scheduled reminders |
 | `push_subscriptions`, `push_mutes` | Devices that turned on phone notifications (endpoint and keys), and the notification groups a person muted |
 

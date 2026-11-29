@@ -21,6 +21,7 @@ import { settleGameweekBets } from "./betting";
 import { refreshAfterCorrection } from "./corrections";
 import { applyGameweekRatings } from "./ratings";
 import { notify } from "./notifications";
+import { awardGameweekAchievements } from "./achievements";
 
 type AuditAction = "CREATE" | "VOID" | "EDIT" | "OVERRIDE";
 
@@ -371,6 +372,7 @@ export async function lockGameweek(db: DbExecutor, actor: Actor, gameweekId: str
     if (locked.length > 0) {
       await applyGameweekRatings(tx, gameweekId);
       await settleGameweekBets(tx, gameweekId);
+      await awardGameweekAchievements(tx, gameweekId, now);
       // Everyone hears the points are final; bettors also hear their bets are settled.
       const everyone = await tx.select({ id: users.id }).from(users);
       await notify(tx, everyone.map((u) => u.id), {

@@ -5,13 +5,18 @@
  */
 import { getDb } from "@/db/client";
 import { vapidFromEnv } from "@/lib/push";
+import { awardClosedVotes } from "./achievements";
 import { deliverPushes, queueReminders } from "./push";
 
-/** Writes due reminders and sends what is waiting. A no-op until VAPID keys are set. */
+/**
+ * The scheduled work: awards player of the week badges for votes that closed, then (once
+ * VAPID keys are set) writes due reminders and sends what is waiting.
+ */
 export async function runPushWork(now = new Date()): Promise<{ sent: number } | null> {
+  const db = getDb();
+  await awardClosedVotes(db, now);
   const keys = vapidFromEnv();
   if (!keys) return null;
-  const db = getDb();
   await queueReminders(db, now);
   return { sent: await deliverPushes(db, keys, { now }) };
 }

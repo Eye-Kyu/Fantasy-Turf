@@ -10,6 +10,8 @@ import { getPlayerProfile } from "@/server/players";
 import { getSeasonTotals } from "@/server/points";
 import { getPlayerProps } from "@/server/props";
 import { PropBadges } from "./prop-badges";
+import { getPlayerAchievements } from "@/server/achievements";
+import { Badges } from "./badges";
 import { Avatar, FormBars } from "../components";
 
 /**
@@ -27,6 +29,7 @@ export async function PlayerCard({ playerId }: { playerId: string }) {
   const recent = season ? await getRecentForm(db, season.id) : null;
   const form = recent?.form.get(playerId) ?? [];
   const kudos = await getPlayerProps(db, playerId);
+  const badges = await getPlayerAchievements(db, playerId);
 
   return (
     <div className="player-card">
@@ -48,6 +51,7 @@ export async function PlayerCard({ playerId }: { playerId: string }) {
       {form.length > 0 && recent && (
         <p className="player-card-form"><span className="meta">Form</span><FormBars points={form} gameweeks={recent.gameweeks} /></p>
       )}
+      <Badges badges={badges} />
       <PropBadges props={kudos} />
       <Link href={`/players/${playerId}`} className="button ghost">Full profile<ChevronRight aria-hidden="true" /></Link>
     </div>

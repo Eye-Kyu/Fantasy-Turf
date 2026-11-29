@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, pgTable, unique, uuid } from "drizzle-orm/pg-core";
+import { check, index, integer, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
 import { gameweeks } from "./calendar";
 import { createdAt, id, timestamptz } from "./columns";
 import { propTag } from "./enums";
@@ -77,4 +77,26 @@ export const props = pgTable(
     createdAt: createdAt(),
   },
   (t) => [unique().on(t.matchId, t.giverId), index().on(t.playerId)],
+);
+
+/**
+ * A badge a player earned (ACHIEVEMENT_KINDS in src/lib/achievements.ts), once per player,
+ * kind and key ("career", a season, a match or a gameweek). Awarded when a gameweek locks
+ * (player of the week when its vote closes); a post-lock correction re-awards that gameweek.
+ */
+export const achievements = pgTable(
+  "achievements",
+  {
+    id: id(),
+    playerId: uuid()
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    kind: text().notNull(),
+    key: text().notNull(),
+    gameweekId: uuid()
+      .notNull()
+      .references(() => gameweeks.id, { onDelete: "cascade" }),
+    earnedAt: timestamptz().notNull(),
+  },
+  (t) => [unique().on(t.playerId, t.kind, t.key), index().on(t.earnedAt)],
 );

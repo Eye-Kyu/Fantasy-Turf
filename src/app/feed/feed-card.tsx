@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowLeftRight, Coins, Flag, Gavel, Goal, MessageCircle, Star, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Award, Coins, Flag, Gavel, Goal, MessageCircle, Star, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
+import { ACHIEVEMENT_INFO } from "@/lib/achievements";
 import type { FeedItem, FeedKind, FeedPerson } from "@/lib/feed";
 import { feedItemKey } from "@/lib/feed";
 import { playerCardHref } from "@/lib/links";
@@ -11,7 +12,7 @@ import { reactionAction } from "../social/actions";
 import { ReactionBar } from "../social/reaction-bar";
 
 const ICON: Record<FeedKind, LucideIcon> = {
-  goal: Goal, result: Flag, fine: Gavel, transfer: ArrowLeftRight, potw: Star, gotw: Trophy, prices: TrendingUp, bets: Coins,
+  goal: Goal, result: Flag, fine: Gavel, transfer: ArrowLeftRight, potw: Star, gotw: Trophy, prices: TrendingUp, bets: Coins, achievement: Award,
 };
 
 function Who({ person }: { person: FeedPerson }) {
@@ -45,6 +46,7 @@ function faces(item: FeedItem): FeedPerson[] {
     case "gotw": return item.goals.map((g) => g.scorer);
     case "prices": return [...item.risers, ...item.fallers].slice(0, 3);
     case "bets": return item.winners;
+    case "achievement": return [item.player];
   }
 }
 
@@ -90,6 +92,10 @@ function Headline({ item }: { item: FeedItem }) {
           </span>
         </span>
       );
+    case "achievement": {
+      const info = ACHIEVEMENT_INFO[item.achievement];
+      return <><Who person={item.player} /> earned a badge: <span aria-hidden="true">{info.emoji}</span> <strong>{info.label}</strong><span className="feed-sub">{info.description}</span></>;
+    }
     case "bets":
       return (
         <span>
@@ -117,13 +123,14 @@ function openHref(item: FeedItem, inThread: boolean): string | null {
     case "gotw": return inThread ? `/gameweeks/${item.gameweekId}#goal-vote` : targetHref(item.target!);
     case "prices": return "/fantasy?tab=transfers";
     case "bets": return "/bets";
+    case "achievement": return inThread ? `/players/${item.player.playerId}` : targetHref(item.target!);
   }
 }
 
 /** What the card's tap target says to a screen reader. */
 const OPEN_LABEL: Record<FeedKind, string> = {
   goal: "Open the goal", result: "Open the match", fine: "Open the fine", transfer: "Open the transfer",
-  potw: "Open the vote", gotw: "Open the goal", prices: "Open the market", bets: "Open bets",
+  potw: "Open the vote", achievement: "Open the badge", gotw: "Open the goal", prices: "Open the market", bets: "Open bets",
 };
 
 /**

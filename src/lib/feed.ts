@@ -1,8 +1,9 @@
 /**
  * The home feed: what happened in the league, newest first, gathered from goals, results,
- * fines, transfers, the player of the week, price moves and bet wins. Each source is
+ * fines, transfers, the player of the week, price moves, bet wins and badges. Each source is
  * loaded on its own (src/server/feed.ts); this file merges and pages them. Pure.
  */
+import type { AchievementKind } from "@/lib/achievements";
 import type { SocialTarget } from "@/lib/domain";
 
 /** A player as the feed names them. */
@@ -29,6 +30,7 @@ export type FeedItem = FeedBase &
     | { kind: "gotw"; gameweekId: string; goals: { matchId: string; matchNumber: number; scorer: FeedPerson; assister: FeedPerson | null }[]; votes: number }
     | { kind: "prices"; risers: (FeedPerson & { change: number })[]; fallers: (FeedPerson & { change: number })[] }
     | { kind: "bets"; winners: (FeedPerson & { won: number })[] }
+    | { kind: "achievement"; player: FeedPerson; achievement: AchievementKind }
   );
 
 export type FeedKind = FeedItem["kind"];
