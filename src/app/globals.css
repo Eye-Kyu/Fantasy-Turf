@@ -995,7 +995,7 @@ dialog.sheet {
   box-shadow: 0 -8px 32px var(--color-shadow); overflow: hidden;
   animation: sheet-up var(--dur-long) var(--ease-out) both;
 }
-dialog.sheet::backdrop { background: oklch(10% 0.02 165 / 0.6); animation: fade-in var(--dur-short) var(--ease-out) both; }
+dialog.sheet::backdrop { background: var(--color-backdrop); animation: fade-in var(--dur-short) var(--ease-out) both; }
 .sheet-body { display: grid; gap: var(--space-md); padding: var(--space-sm) var(--space-md) var(--space-lg); max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; }
 .sheet-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding-top: var(--space-sm); background: var(--color-paper); }
 .sheet-head h2 { margin: 0; font-size: var(--text-lg); }
@@ -1117,3 +1117,30 @@ button.prop-tag.mine { background: var(--color-accent); color: var(--color-accen
 .feed-picture img { width: 100%; height: auto; max-height: 26rem; object-fit: cover; border-radius: var(--radius-control); background: var(--color-paper-3); }
 .sheet .feed-picture img { object-fit: contain; max-height: 60dvh; }
 .feed-picture figcaption { font-size: var(--text-sm); color: var(--color-muted); }
+
+/* ---------- Theme switch: the new theme sweeps in from the toggle ---------- */
+button.account-link.theme-toggle { padding: 0; width: var(--control-h-s); justify-content: center; background: transparent; color: var(--color-ink); border: 0; }
+button.account-link.theme-toggle:hover { background: var(--color-paper-3); }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: theme-sweep 560ms var(--ease-out); }
+@keyframes theme-sweep {
+  from { clip-path: circle(0 at var(--theme-x, 50%) var(--theme-y, 0)); }
+  to { clip-path: circle(var(--theme-r, 150vmax) at var(--theme-x, 50%) var(--theme-y, 0)); }
+}
+/* Where view transitions aren't supported, everything cross-fades instead. */
+.theme-fade, .theme-fade *, .theme-fade *::before, .theme-fade *::after {
+  transition: background-color var(--dur-long) var(--ease-out), color var(--dur-long) var(--ease-out),
+    border-color var(--dur-long) var(--ease-out), fill var(--dur-long) var(--ease-out), box-shadow var(--dur-long) var(--ease-out) !important;
+}
+
+/* The light theme's masthead and tab bar are white on a near-white ground: a rule sets them off. */
+[data-theme="light"] .masthead { box-shadow: 0 1px 0 var(--color-rule), 0 8px 24px -20px var(--color-shadow); }
+[data-theme="light"] ::selection { color: var(--color-ink); }
+
+/* ---------- Footer credit ---------- */
+.site-footer {
+  max-width: var(--container); margin: var(--space-2xl) auto 0; padding: var(--space-lg) var(--gutter) var(--space-xl);
+  border-top: var(--rule-hair) solid var(--color-rule); text-align: center; font-size: var(--text-sm); color: var(--color-muted);
+}
+.site-footer a { color: var(--color-ink); font-weight: 700; text-decoration-color: var(--color-accent); }
+.site-footer a:hover { color: var(--color-accent); }
