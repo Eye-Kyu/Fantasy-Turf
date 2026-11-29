@@ -13,6 +13,9 @@ import { MeMenu } from "./me-menu";
 import { PendingForms } from "./pending-forms";
 import { OfflineBanner } from "./app-shell";
 import { Suspense } from "react";
+import { cookies } from "next/headers";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
+import { ThemeToggle } from "./theme-toggle";
 import "./globals.css";
 
 export const metadata = {
@@ -20,8 +23,20 @@ export const metadata = {
   description: "Weekly street football in Nairobi, with fantasy squads on top.",
   manifest: "/manifest.webmanifest",
 };
-// The masthead's deep green (--color-paper-4), so the phone's browser bar matches it.
-export const viewport = { themeColor: "#03160e" };
+// The masthead's colour in each theme, so the phone's browser bar matches it (the toggle
+// updates it when someone switches).
+export const viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#03160e" },
+  ],
+};
+
+/**
+ * Before first paint, for someone who never chose a theme: follow the device's setting.
+ * (A chosen theme comes from the cookie, already on <html> in the server's HTML.)
+ */
+const SYSTEM_THEME_SCRIPT = `if(!document.documentElement.dataset.theme&&matchMedia("(prefers-color-scheme: light)").matches)document.documentElement.dataset.theme="light"`;
 
 // Squeeze faces, self-hosted by next/font at build time (no request to Google at runtime).
 const gabarito = Gabarito({ subsets: ["latin"], weight: ["800"], variable: "--font-gabarito", display: "swap" });
@@ -46,9 +61,13 @@ export default async function RootLayout({ children, sheet }: { children: ReactN
   if (user && can(user.role, "resetPasswords")) admin.push({ href: "/admin/resets", label: "Resets" });
   if (user && can(user.role, "setTraits")) admin.push({ href: "/admin/traits", label: "Traits" });
   const unread = user ? await unreadCount(getDb(), user.userId) : 0;
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
 
   return (
-    <html lang="en" className={`${gabarito.variable} ${manrope.variable}`}>
+    <html lang="en" className={`${gabarito.variable} ${manrope.variable}`} data-theme={theme} suppressHydrationWarning>
+      <head>
+        {!theme && <script dangerouslySetInnerHTML={{ __html: SYSTEM_THEME_SCRIPT }} />}
+      </head>
       <body>
         <header className="masthead">
           <nav className="masthead-inner">
@@ -58,6 +77,7 @@ export default async function RootLayout({ children, sheet }: { children: ReactN
                 <span className="brand-name">Turf Gong</span>
               </Link>
               <div className="account">
+                <ThemeToggle />
                 {user ? (
                   <>
                     <Link href="/notifications" className="account-link bell" aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}>
@@ -91,6 +111,9 @@ export default async function RootLayout({ children, sheet }: { children: ReactN
         <OfflineBanner />
         {children}
         {sheet}
+        <footer className="site-footer">
+          Crafted by <a href="https://studiomizani.com/" target="_blank" rel="noopener noreferrer">Studio Mizani</a>
+        </footer>
         <Suspense fallback={null}><PendingForms /></Suspense>
       </body>
     </html>

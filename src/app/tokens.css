@@ -1,5 +1,5 @@
 :root {
-  /* The ground is green and the ink is white: native controls and scrollbars follow. */
+  /* Dark by default (a night pitch, white ink); [data-theme="light"] below turns it around. Native controls follow. */
   color-scheme: dark;
   --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
 
@@ -16,30 +16,31 @@
   --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
 
   /*
-   * Colour roles, 60/30/10. A quiet night-pitch green carries the ground (about 60%), so the
-   * mown pitch is the only vivid green on a screen. Around it a split-complementary triad:
-   * peach for controls, sky for information and the second kit, gold for honours. Gain and
-   * loss, live and soon are state colours, used only where they mean something.
+   * Colour roles: green, purple and white. Green carries the ground (a night pitch in the
+   * dark theme, a white sideline with green cards in the light one), purple marks every
+   * control (the primary, the chosen tab, a link's hover), white is the ink and the one
+   * raised card. Gold stays for honours; gain and loss, live and soon are state colours,
+   * used only where they mean something. The light theme below redefines these roles.
    * Surfaces step clearly: well < ground < tile < hover < raised card.
    */
-  --color-paper: oklch(27% 0.045 162); --color-paper-2: oklch(34% 0.055 160); --color-paper-3: oklch(22% 0.040 163);
-  --color-paper-4: oklch(18% 0.032 164); /* the bar: masthead and the phone tab bar */
-  --color-tile-hover: oklch(38.5% 0.060 160);
-  --color-ink: oklch(98.5% 0.005 90); --color-ink-2: oklch(90% 0.015 120); --color-muted: oklch(77% 0.025 150);
-  --color-rule: oklch(42% 0.045 160); --color-rule-strong: oklch(66% 0.040 155);
+  --color-paper: oklch(25% 0.045 160); --color-paper-2: oklch(32% 0.055 160); --color-paper-3: oklch(20% 0.040 162);
+  --color-paper-4: oklch(16% 0.032 164); /* the bar: masthead and the phone tab bar */
+  --color-tile-hover: oklch(36.5% 0.060 160);
+  --color-ink: oklch(98.5% 0.004 300); --color-ink-2: oklch(90% 0.015 150); --color-muted: oklch(77% 0.025 150);
+  --color-rule: oklch(40% 0.045 160); --color-rule-strong: oklch(66% 0.040 155);
 
-  /* Peach is for controls only: the primary, the chosen tab or segment, a link's hover. */
-  --color-accent: oklch(83% 0.115 56); --color-accent-2: oklch(76% 0.145 48); --color-accent-ink: oklch(30% 0.070 40);
-  --color-focus: oklch(90% 0.13 95);
+  /* Purple is for controls only: the primary, the chosen tab or segment, a link's hover. */
+  --color-accent: oklch(74% 0.150 305); --color-accent-2: oklch(66% 0.180 302); --color-accent-ink: oklch(22% 0.080 300);
+  --color-focus: oklch(86% 0.120 305);
 
-  /* The one raised surface: warm white, for the thing that matters most on a screen. */
-  --color-card: oklch(97% 0.012 85); --color-card-ink: oklch(24% 0.05 160); --color-card-muted: oklch(45% 0.04 160); --color-card-rule: oklch(88% 0.02 100);
+  /* The one raised surface: white, for the thing that matters most on a screen. */
+  --color-card: oklch(99% 0.004 300); --color-card-ink: oklch(24% 0.05 160); --color-card-muted: oklch(45% 0.04 160); --color-card-rule: oklch(90% 0.015 300);
 
   /* Honours: the captain, awards, the top three, man of the match, player of the week. */
   --color-gold: oklch(86% 0.150 92); --color-gold-ink: oklch(30% 0.070 75); --color-gold-soft: oklch(86% 0.150 92 / 0.16);
   --color-silver: oklch(88% 0.012 250); --color-bronze: oklch(75% 0.110 55); --color-medal-ink: oklch(26% 0.03 160);
 
-  /* Information, the triad's cool corner: notes, the next fixture, Team B, Bench Boost. */
+  /* Information: notes and the next fixture. Violet is Bench Boost's chip. */
   --color-sky: oklch(81% 0.110 232); --color-sky-ink: oklch(27% 0.070 245); --color-sky-soft: oklch(81% 0.110 232 / 0.16);
   --color-violet: oklch(79% 0.120 305); --color-violet-ink: oklch(28% 0.080 305);
 
@@ -50,9 +51,9 @@
   --color-hover-wash: oklch(100% 0 0 / 0.12);
   --color-warn: oklch(83% 0.140 72); --color-warn-ink: oklch(30% 0.070 60);
 
-  /* Kits: the two game-day sides wear bibs, white and sky, the same on every screen. */
-  --color-kit-1: oklch(97% 0.010 90); --color-kit-1-ink: var(--color-card-ink);
-  --color-kit-2: var(--color-sky); --color-kit-2-ink: var(--color-sky-ink);
+  /* Kits: the two game-day sides wear bibs, white and purple, the same on every screen. */
+  --color-kit-1: oklch(97% 0.008 300); --color-kit-1-ink: oklch(24% 0.05 160);
+  --color-kit-2: oklch(68% 0.170 303); --color-kit-2-ink: oklch(99% 0.004 300);
 
   /* The pitch: the one vivid green, mown stripes and chalk lines. */
   --color-pitch: oklch(55% 0.140 147); --color-pitch-2: oklch(59% 0.145 147); --color-pitch-line: oklch(97% 0.01 150 / 0.6);
@@ -64,15 +65,55 @@
   --color-info-bg: oklch(93% 0.04 232); --color-info: var(--color-sky-ink);
   --color-disabled: oklch(36% 0.03 160); --color-disabled-ink: oklch(72% 0.02 155);
   --color-shadow: oklch(12% 0.03 165 / 0.45);
+  --color-backdrop: oklch(10% 0.02 165 / 0.6);
 
   --font-display: var(--font-gabarito), "Gabarito", ui-sans-serif, system-ui, sans-serif;
   --font-body: var(--font-manrope), "Manrope", ui-sans-serif, system-ui, sans-serif;
   --font-outlier: var(--font-display);
 
-  --radius-card: 24px; --radius-control: 16px; --radius-inner: 12px; --radius-pill: 999px; --rule-hair: 1px; --rule-bar: 2px;
+  --radius-card: 12px; --radius-control: 8px; --radius-inner: 6px; --radius-pill: 999px; --rule-hair: 1px; --rule-bar: 2px;
   --shadow-card: 0 14px 32px -16px oklch(22% 0.05 160 / 0.5);
   --shadow-float: 0 18px 40px -18px oklch(18% 0.05 160 / 0.7);
   --control-h: 44px; --control-h-s: 36px;
   --tracking-display: -0.025em; --tracking-figure: -0.04em; --display-weight: 800;
   --nav-bar-h: 64px;
+}
+
+/*
+ * The light theme: a white sideline. The ground is near-white with a breath of green,
+ * tiles are white, the one raised card is deep pitch green with white ink, controls are
+ * a deeper purple with white ink. Set on <html> by the theme toggle (or the system
+ * preference, before first paint: see layout.tsx).
+ */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-paper: oklch(97% 0.010 152); --color-paper-2: oklch(100% 0 0); --color-paper-3: oklch(93.5% 0.020 152);
+  --color-paper-4: oklch(100% 0 0);
+  --color-tile-hover: oklch(96% 0.022 152);
+  --color-ink: oklch(22% 0.050 160); --color-ink-2: oklch(34% 0.040 160); --color-muted: oklch(47% 0.030 160);
+  --color-rule: oklch(88% 0.020 155); --color-rule-strong: oklch(62% 0.040 155);
+
+  --color-accent: oklch(48% 0.200 300); --color-accent-2: oklch(42% 0.200 300); --color-accent-ink: oklch(99% 0.004 300);
+  --color-focus: oklch(55% 0.170 150);
+
+  --color-card: oklch(33% 0.075 158); --color-card-ink: oklch(99% 0.004 150); --color-card-muted: oklch(84% 0.035 155); --color-card-rule: oklch(42% 0.065 158);
+
+  --color-gold: oklch(64% 0.140 80); --color-gold-ink: oklch(99% 0.004 90); --color-gold-soft: oklch(80% 0.150 88 / 0.22);
+  --color-silver: oklch(72% 0.015 250); --color-bronze: oklch(62% 0.110 50); --color-medal-ink: oklch(99% 0.004 90);
+
+  --color-sky: oklch(56% 0.130 240); --color-sky-ink: oklch(99% 0.004 240); --color-sky-soft: oklch(56% 0.130 240 / 0.14);
+  --color-violet: oklch(52% 0.190 302); --color-violet-ink: oklch(99% 0.004 300);
+
+  --color-gain: oklch(50% 0.150 145); --color-loss: oklch(53% 0.190 25); --color-loss-soft: oklch(53% 0.190 25 / 0.12);
+  --color-hover-wash: oklch(0% 0 0 / 0.06);
+  --color-warn: oklch(78% 0.150 75); --color-warn-ink: oklch(28% 0.070 60);
+
+  --color-kit-1: oklch(90% 0.015 150); --color-kit-1-ink: oklch(24% 0.05 160);
+  --color-kit-2: oklch(52% 0.200 302); --color-kit-2-ink: oklch(99% 0.004 300);
+
+  --color-disabled: oklch(91% 0.010 155); --color-disabled-ink: oklch(55% 0.020 155);
+  --color-shadow: oklch(30% 0.040 160 / 0.18);
+  --color-backdrop: oklch(20% 0.030 160 / 0.45);
+  --shadow-card: 0 12px 28px -16px oklch(30% 0.06 160 / 0.35);
+  --shadow-float: 0 16px 36px -18px oklch(25% 0.05 160 / 0.4);
 }
