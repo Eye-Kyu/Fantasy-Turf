@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  CalendarCog, CalendarDays, Coins, Gavel, KeyRound, ListOrdered, Scale, Settings, Shirt, Sparkles, Trophy, UserPlus, Users, type LucideIcon,
+  CalendarCog, CalendarDays, Gavel, House, KeyRound, ListOrdered, Scale, Settings, Shirt, Sparkles, UserPlus, type LucideIcon,
 } from "lucide-react";
 
 export interface NavItem {
   href: string;
   label: string;
-  /** A shorter label for the phone tab bar, where six tabs share the width. */
+  /** A shorter label for the phone tab bar, if the label would not fit there. */
   short?: string;
 }
 
@@ -19,14 +19,29 @@ function isCurrent(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/**
+ * Pages without a tab of their own, and the section tab they belong under: the Table hub's
+ * other pages, and the match pages, which are part of Games.
+ */
+const SECTION_OF: readonly [prefix: string, tab: string][] = [
+  ["/awards", "/leaderboard"],
+  ["/players", "/leaderboard"],
+  ["/pundits", "/leaderboard"],
+  ["/matches", "/gameweeks"],
+];
+
+/** The path a tab should match: a page's own section when it has none of its own. */
+function sectionPath(pathname: string): string {
+  const hit = SECTION_OF.find(([prefix]) => isCurrent(pathname, prefix));
+  return hit ? hit[1] : pathname;
+}
+
 /** A line icon per destination; decorative, the label carries the meaning. */
 const ICONS: Record<string, LucideIcon> = {
+  "/": House,
   "/gameweeks": CalendarDays,
   "/fantasy": Shirt,
   "/leaderboard": ListOrdered,
-  "/awards": Trophy,
-  "/bets": Coins,
-  "/players": Users,
   "/admin/calendar": CalendarCog,
   "/admin/adjustments": Scale,
   "/admin/violations": Gavel,
@@ -45,7 +60,7 @@ function TabIcon({ href }: { href: string }) {
  * A client component only so it can mark the current tab; the list of links (including admin ones) is decided on the server.
  */
 export function NavTabs({ items, admin }: { items: NavItem[]; admin: NavItem[] }) {
-  const pathname = usePathname();
+  const pathname = sectionPath(usePathname());
   // /fantasy/leaderboard belongs to Fantasy, not Leaderboard, so pick the longest match.
   const all = [...items, ...admin];
   const current = all

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, CircleCheck, CircleExclamationPoint, Gavel, ListOrdered, Users } from "lucide-react";
+import { CalendarDays, CircleCheck, CircleExclamationPoint, Gavel, ListOrdered, Trophy, Users, type LucideIcon } from "lucide-react";
 import { EVENT_POINTS, LOW_CONCEDE } from "@/lib/constants";
 import { errorMessage, noticeMessage } from "./messages";
 
@@ -76,7 +76,7 @@ export function PointsTable({ rows }: { rows: PointsRow[] }) {
               <Rank n={i + 1} />
               <td className="wrap">
                 <details className="explain">
-                  <summary>{row.displayName}</summary>
+                  <summary><Avatar playerId={row.playerId} name={row.displayName} size="xs" />{row.displayName}</summary>
                   <PointsExplained row={row} />
                   <a href={`/players/${row.playerId}`}>Profile</a>
                 </details>
@@ -185,6 +185,29 @@ export function FineList({ fines, voidAction, viewerUserId, appeal, resolve }: {
   );
 }
 
+export interface SubTab {
+  href: string;
+  label: string;
+  Icon?: LucideIcon;
+}
+
+/**
+ * A row of sibling pages or views as a segmented control (server-rendered links, no script).
+ * `current` is the href of the one being shown. `keepScroll` is for views of one page
+ * (`?tab=`), where jumping back to the top would lose your place.
+ */
+export function SubTabs({ items, current, label, keepScroll = false }: { items: readonly SubTab[]; current: string; label: string; keepScroll?: boolean }) {
+  return (
+    <nav className="segmented" aria-label={label}>
+      {items.map((item) => (
+        <Link key={item.href} href={item.href} aria-current={item.href === current ? "page" : undefined} scroll={!keepScroll}>
+          {item.Icon && <item.Icon aria-hidden="true" />}{item.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 const GAMEWEEK_PAGES = [
   { path: "", label: "Overview", Icon: CalendarDays },
   { path: "/teams", label: "Teams", Icon: Users },
@@ -194,14 +217,60 @@ const GAMEWEEK_PAGES = [
 
 /** The tab row shared by a gameweek's overview, teams, points and fines pages. */
 export function GameweekNav({ gameweekId, current }: { gameweekId: string; current: (typeof GAMEWEEK_PAGES)[number]["path"] }) {
+  const items = GAMEWEEK_PAGES.map((page) => ({ href: `/gameweeks/${gameweekId}${page.path}`, label: page.label, Icon: page.Icon }));
+  return <SubTabs items={items} current={`/gameweeks/${gameweekId}${current}`} label="Gameweek pages" />;
+}
+
+/** The Table section's pages: real points, awards and every player. */
+export const TABLE_PAGES: readonly SubTab[] = [
+  { href: "/leaderboard", label: "Points", Icon: ListOrdered },
+  { href: "/awards", label: "Awards", Icon: Trophy },
+  { href: "/players", label: "Players", Icon: Users },
+];
+
+/** The tab row at the top of each Table page. */
+export function TableNav({ current }: { current: string }) {
+  return <SubTabs items={TABLE_PAGES} current={current} label="Table pages" />;
+}
+
+/**
+ * A player's face: their picture, or their initials when they have none (the picture route
+ * draws those). Decorative next to a name, so the alt text is empty unless it stands alone.
+ */
+export function Avatar({ playerId, name, size = "s", version, alone = false }: {
+  playerId: string;
+  name: string;
+  size?: "xs" | "s" | "m" | "l";
+  /** The picture's version, when known, so the browser can keep it for good. */
+  version?: number | null;
+  /** True when no name is printed next to it, so the image carries the name. */
+  alone?: boolean;
+}) {
+  const px = { xs: 24, s: 32, m: 44, l: 104 }[size];
   return (
-    <nav className="segmented" aria-label="Gameweek pages">
-      {GAMEWEEK_PAGES.map((page) => (
-        <Link key={page.path} href={`/gameweeks/${gameweekId}${page.path}`} aria-current={page.path === current ? "page" : undefined}>
-          <page.Icon aria-hidden="true" />{page.label}
-        </Link>
-      ))}
-    </nav>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`/api/players/${playerId}/picture${version ? `?v=${version}` : ""}`}
+      alt={alone ? name : ""}
+      title={alone ? name : undefined}
+      width={px}
+      height={px}
+      loading="lazy"
+      decoding="async"
+      className={`face face-${size}`}
+    />
+  );
+}
+
+/** Overlapping faces for a group ("who's going"), with "+N" for the ones that don't fit. */
+export function AvatarStack({ people, max = 6, size = "s" }: { people: readonly { playerId: string; name: string }[]; max?: number; size?: "xs" | "s" | "m" }) {
+  const shown = people.slice(0, max);
+  const more = people.length - shown.length;
+  return (
+    <span className="face-stack" role="img" aria-label={people.map((p) => p.name).join(", ")}>
+      {shown.map((p) => <Avatar key={p.playerId} playerId={p.playerId} name={p.name} size={size} />)}
+      {more > 0 && <span className={`face face-${size} face-more`} aria-hidden="true">+{more}</span>}
+    </span>
   );
 }
 

@@ -257,7 +257,11 @@ Social only: none of these change points, ratings or bets (`src/server/social.ts
   PNG at `/api/gameweeks/[id]/card`.
 - **Revealed squads**: any manager's lineup for a gameweek whose deadline has passed, from the
   fantasy leaderboard (`/fantasy/squads/[id]`); the open gameweek stays private.
-- **Masthead**: signed in, the top bar shows the player's own name and picture.
+- **Masthead**: signed in, the top bar shows the player's own name and picture, which open the Me menu
+  (profile, bets, notifications, sign out). Four sections: Home, Games, Fantasy, Table; Table holds
+  points, awards and players as tabs (`TableNav` in `src/app/components.tsx`).
+- **Faces**: every `Avatar` points at `/api/players/[id]/picture`, which draws initials for someone
+  without a picture (`initialsAvatarSvg` in `src/lib/names.ts`).
 
 ## Player profiles and awards
 
