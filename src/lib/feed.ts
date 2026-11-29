@@ -31,6 +31,7 @@ export type FeedItem = FeedBase &
     | { kind: "prices"; risers: (FeedPerson & { change: number })[]; fallers: (FeedPerson & { change: number })[] }
     | { kind: "bets"; winners: (FeedPerson & { won: number })[] }
     | { kind: "achievement"; player: FeedPerson; achievement: AchievementKind }
+    | { kind: "photo"; uploader: FeedPerson; uploaderUserId: string; caption: string | null; tagged: FeedPerson[]; width: number; height: number }
     | { kind: "duel"; id: string; challenger: FeedPerson & { points: number }; opponent: FeedPerson & { points: number } }
   );
 

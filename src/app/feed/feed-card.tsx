@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowLeftRight, Award, Coins, Swords, Flag, Gavel, Goal, MessageCircle, Star, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Award, Camera, Coins, Swords, Flag, Gavel, Goal, MessageCircle, Star, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
 import { ACHIEVEMENT_INFO } from "@/lib/achievements";
+import { PHOTOS } from "@/lib/constants";
 import type { FeedItem, FeedKind, FeedPerson } from "@/lib/feed";
 import { feedItemKey } from "@/lib/feed";
 import { playerCardHref } from "@/lib/links";
@@ -12,7 +13,7 @@ import { reactionAction } from "../social/actions";
 import { ReactionBar } from "../social/reaction-bar";
 
 const ICON: Record<FeedKind, LucideIcon> = {
-  goal: Goal, result: Flag, fine: Gavel, transfer: ArrowLeftRight, potw: Star, gotw: Trophy, prices: TrendingUp, bets: Coins, achievement: Award, duel: Swords,
+  goal: Goal, result: Flag, fine: Gavel, transfer: ArrowLeftRight, potw: Star, gotw: Trophy, prices: TrendingUp, bets: Coins, achievement: Award, duel: Swords, photo: Camera,
 };
 
 function Who({ person }: { person: FeedPerson }) {
@@ -48,6 +49,7 @@ function faces(item: FeedItem): FeedPerson[] {
     case "bets": return item.winners;
     case "achievement": return [item.player];
     case "duel": return [item.challenger, item.opponent];
+    case "photo": return item.uploader.playerId ? [item.uploader] : [];
   }
 }
 
@@ -97,6 +99,13 @@ function Headline({ item }: { item: FeedItem }) {
       const info = ACHIEVEMENT_INFO[item.achievement];
       return <><Who person={item.player} /> earned a badge: <span aria-hidden="true">{info.emoji}</span> <strong>{info.label}</strong><span className="feed-sub">{info.description}</span></>;
     }
+    case "photo":
+      return (
+        <>
+          {item.uploader.playerId ? <Who person={item.uploader} /> : item.uploader.name} added a photo
+          {item.tagged.length > 0 && <span className="feed-sub">With <Names people={item.tagged} /></span>}
+        </>
+      );
     case "duel": {
       const [winner, loser] = item.challenger.points >= item.opponent.points ? [item.challenger, item.opponent] : [item.opponent, item.challenger];
       return winner.points === loser.points
@@ -131,6 +140,7 @@ function openHref(item: FeedItem, inThread: boolean): string | null {
     case "prices": return "/fantasy?tab=transfers";
     case "bets": return "/bets";
     case "duel": return "/fantasy?tab=points#duels";
+    case "photo": return inThread ? `/api/photos/${item.target!.id}` : targetHref(item.target!);
     case "achievement": return inThread ? `/players/${item.player.playerId}` : targetHref(item.target!);
   }
 }
@@ -138,7 +148,7 @@ function openHref(item: FeedItem, inThread: boolean): string | null {
 /** What the card's tap target says to a screen reader. */
 const OPEN_LABEL: Record<FeedKind, string> = {
   goal: "Open the goal", result: "Open the match", fine: "Open the fine", transfer: "Open the transfer",
-  potw: "Open the vote", achievement: "Open the badge", duel: "Open your duels", gotw: "Open the goal", prices: "Open the market", bets: "Open bets",
+  potw: "Open the vote", achievement: "Open the badge", duel: "Open your duels", photo: "Open the photo", gotw: "Open the goal", prices: "Open the market", bets: "Open bets",
 };
 
 /**
@@ -172,6 +182,13 @@ export function FeedCard({ entry, page, now, withThreadLink = true }: { entry: F
           </p>
         </div>
       </div>
+      {entry.kind === "photo" && (
+        <figure className="feed-photo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/api/photos/${entry.target!.id}${withThreadLink ? "?size=thumb" : ""}`} alt={entry.caption ?? "A game-day photo"} width={withThreadLink ? PHOTOS.THUMB_SIZE : entry.width} height={withThreadLink ? PHOTOS.THUMB_SIZE : entry.height} loading="lazy" decoding="async" />
+          {entry.caption && <figcaption>{entry.caption}</figcaption>}
+        </figure>
+      )}
       {entry.target && entry.talk && (
         <div className="feed-talk">
           <ReactionBar targetType={entry.target.type} targetId={entry.target.id} back={`${page}#f-${key}`} reactions={entry.talk.reactions} action={reactionAction} compact />

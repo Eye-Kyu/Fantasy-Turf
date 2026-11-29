@@ -83,6 +83,12 @@ export const SOCIAL = { COMMENT_MAX_LENGTH: 280, VOTE_WINDOW_HOURS: 48 } as cons
  */
 export const PREDICTION = { EXACT: 3, RESULT: 1, MAX_GOALS: 30 } as const;
 
+/**
+ * Game-day photos (src/server/photos.ts): the upload limit (phones shrink photos before
+ * sending, see photo-upload.tsx), sizes kept, and how many each person may add per gameweek.
+ */
+export const PHOTOS = { MAX_UPLOAD_BYTES: 2.5 * 1024 * 1024, FULL_SIZE: 1600, THUMB_SIZE: 480, PER_USER_PER_GAMEWEEK: 10, MAX_TAGS: 12, CAPTION_MAX_LENGTH: 140 } as const;
+
 /** The home feed (src/lib/feed.ts): how many items one page shows before "Show more". */
 export const FEED = { PAGE_SIZE: 20 } as const;
 

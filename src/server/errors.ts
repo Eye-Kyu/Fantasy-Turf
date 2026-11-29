@@ -180,7 +180,8 @@ export class PictureError extends Error {
 export class SocialError extends Error {
   constructor(
     readonly code: "comment-not-yours" | "vote-closed" | "vote-self" | "vote-not-played" | "prediction-closed" | "vote-own-goal" | "vote-not-a-goal" | "props-closed" | "props-not-played" | "props-not-teammate"
-      | "duel-closed" | "duel-invalid" | "duel-exists" | "duel-not-yours" | "league-not-found" | "league-limit" | "league-not-member",
+      | "duel-closed" | "duel-invalid" | "duel-exists" | "duel-not-yours" | "league-not-found" | "league-limit" | "league-not-member"
+      | "photo-closed" | "photo-limit" | "photo-not-yours",
     message: string,
   ) {
     super(message);

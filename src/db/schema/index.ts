@@ -13,3 +13,4 @@ export * from "./betting";
 export * from "./social";
 export * from "./notifications";
 export * from "./community";
+export * from "./photos";

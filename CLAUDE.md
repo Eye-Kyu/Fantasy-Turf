@@ -291,6 +291,12 @@ Social only: none of these change points, ratings or bets (`src/server/social.ts
   code or `/fantasy/leagues/join/[code]` link (WhatsApp button); the table is the season standings cut to
   members, visible only to them. Up to 20 leagues each; an owner leaving hands it to the longest member,
   the last one out closes it.
+- **Game-day photos** (`src/server/photos.ts`, UI in `src/app/photos/`): from the team lock, anyone adds
+  photos to a gameweek's wall (up to 10 each per gameweek), tagging who is in them (tagged players are
+  notified). The phone shrinks a photo before sending; the server re-encodes it with `sharp` (upright,
+  long side 1600px, WebP, metadata gone) plus a 480px square thumbnail, both stored in the database and
+  served at `/api/photos/[id]`. Each photo is a feed item and social target (`PHOTO`); its uploader or
+  an organizer removes it (softly).
 - **Gameweek in review** on the gameweek page once it has kicked off (`src/server/recap.ts`):
   results, player of the week, top scorer, top assists, most points, best fantasy squad (once
   locked) and fines, as a WhatsApp message (`gameweekRecapText` in `src/lib/share.ts`) and a
@@ -362,6 +368,7 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `achievements` | Badges earned: player, kind, key (career, season, match or gameweek), the gameweek that earned it |
 | `duels` | Fantasy duels: gameweek, challenger and opponent squads, status (pending, accepted, declined) |
 | `mini_leagues`, `mini_league_members` | Private fantasy tables per season (name, join code, owner) and who is in them |
+| `gameweek_photos`, `photo_tags` | Game-day photos (WebP full size and thumbnail in bytea, caption, soft removal) and who is in each |
 | `notifications` | In-app notifications (kind, text, link, read time) shown under the masthead bell; `pushed_at` once handed to push, `dedupe_key` for scheduled reminders |
 | `push_subscriptions`, `push_mutes` | Devices that turned on phone notifications (endpoint and keys), and the notification groups a person muted |
 

@@ -12,6 +12,8 @@ import { getGameweekRecap } from "@/server/recap";
 import { getGoalVoteView, getVoteView } from "@/server/social";
 import { getGameweekPredictions } from "@/server/predictions";
 import { PredictionsCard } from "./predictions";
+import { listPhotos } from "@/server/photos";
+import { PhotoWall } from "../../photos/photo-wall";
 import { playerCardHref } from "@/lib/links";
 import { getTalk, listMentionables } from "@/server/talk";
 import { Avatar, GameweekNav, Notices } from "../../components";
@@ -53,6 +55,7 @@ export default async function GameweekPage({
   const countdown = formatCountdown(lockAt, now);
   const predictions = await getGameweekPredictions(db, id, toActor(user), now);
   const goalVote = kickedOff ? await getGoalVoteView(db, id, toActor(user), now) : null;
+  const photos = await listPhotos(db, { gameweekId: id, limit: 60 });
   const talk = await getTalk(db, { type: "GAMEWEEK", id }, toActor(user));
   const people = await listMentionables(db);
 
@@ -110,6 +113,13 @@ export default async function GameweekPage({
           );
         })}
       </section>
+
+      <PhotoWall
+        gameweekId={id}
+        photos={photos}
+        open={!open}
+        people={attendance.filter((p) => p.rsvp === "GOING").map((p) => ({ playerId: p.playerId, name: p.displayName }))}
+      />
 
       <Talk target={{ type: "GAMEWEEK", id }} talk={talk} page={`/gameweeks/${id}`} people={people} title="Talk" placeholder="Talk about the week…" />
     </main>

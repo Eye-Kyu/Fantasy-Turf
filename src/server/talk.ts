@@ -13,6 +13,7 @@ import { type CommentSegment, type Mentionable, mentionSegments, mentionedPlayer
 import type { Actor } from "./actor";
 import { NotFoundError, SocialError } from "./errors";
 import { notify } from "./notifications";
+import { photoAudience } from "./photos";
 
 const EVENT_NOUN = { GOAL: "goal", ASSIST: "assist", SAVE: "save", KEY_TACKLE: "tackle" } as const;
 
@@ -74,6 +75,11 @@ async function describeTarget(db: DbExecutor, target: SocialTarget): Promise<{ l
         .where(eq(achievements.id, target.id));
       if (!badge) throw new NotFoundError("Achievement");
       return { label: `${shirtName(badge.name)}'s badge`, owners: [badge.userId] };
+    }
+    case "PHOTO": {
+      const photo = await photoAudience(db, target.id);
+      if (!photo) throw new NotFoundError("Photo");
+      return { label: "a game-day photo", owners: photo.owners };
     }
   }
 }

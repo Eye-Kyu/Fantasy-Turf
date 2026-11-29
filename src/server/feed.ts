@@ -19,6 +19,7 @@ import { getCurrentSeason } from "./fantasy";
 import { getPriceMoves } from "./form";
 import { listGameweekGoals } from "./social";
 import { settledDuels } from "./duels";
+import { listPhotos } from "./photos";
 import { exactPredictors } from "./predictions";
 import { getTalkSummaries, type ReactionSummary, targetKey } from "./talk";
 
@@ -234,6 +235,16 @@ async function achievementItems(db: DbExecutor, q: SourceQuery): Promise<FeedIte
   }));
 }
 
+/** Game-day photos, one item each. */
+async function photoItems(db: DbExecutor, q: SourceQuery): Promise<FeedItem[]> {
+  const photos = await listPhotos(db, { before: q.before, id: q.id, limit: q.limit });
+  return photos.map((p) => ({
+    kind: "photo", at: p.createdAt, target: { type: "PHOTO", id: p.id }, gameweekNumber: p.gameweekNumber,
+    uploader: { playerId: p.uploader.playerId ?? "", name: p.uploader.name }, uploaderUserId: p.uploader.userId,
+    caption: p.caption, tagged: p.tagged, width: p.width, height: p.height,
+  }));
+}
+
 /** Duels decided when their gameweek locked. */
 async function duelItems(db: DbExecutor, q: SourceQuery): Promise<FeedItem[]> {
   const rows = await settledDuels(db, { before: q.before, limit: q.limit });
@@ -259,7 +270,7 @@ export async function getFeed(db: DbExecutor, viewer: Actor, options: { before?:
   // One source after the other: inside a transaction they share a single connection.
   const sources = [
     await goals(db, q), await results(db, q), await fineItems(db, q), await transferItems(db, q),
-    await playerOfWeekItems(db, q, now), await goalOfWeekItems(db, q, now), await priceItems(db, q), await betItems(db, q), await achievementItems(db, q), await duelItems(db, q),
+    await playerOfWeekItems(db, q, now), await goalOfWeekItems(db, q, now), await priceItems(db, q), await betItems(db, q), await achievementItems(db, q), await duelItems(db, q), await photoItems(db, q),
   ];
   const page = mergeFeed(sources, FEED.PAGE_SIZE);
   return { items: await withTalk(db, page.items, viewer), nextBefore: page.nextBefore };
@@ -267,12 +278,12 @@ export async function getFeed(db: DbExecutor, viewer: Actor, options: { before?:
 
 /**
  * The feed item behind a social target that has its own page (`/talk/...`): a goal, a
- * transfer, a fine or a badge. Null if there is no such item (or the goal was voided).
+ * transfer, a fine, a badge or a photo. Null if there is no such item (or the goal was voided).
  */
 export async function getFeedItem(db: DbExecutor, target: SocialTarget, viewer: Actor): Promise<FeedEntry | null> {
   const q = { limit: 1, id: target.id };
   const loaders: Partial<Record<SocialTarget["type"], () => Promise<FeedItem[]>>> = {
-    EVENT: () => goals(db, q), TRANSFER: () => transferItems(db, q), FINE: () => fineItems(db, q), ACHIEVEMENT: () => achievementItems(db, q),
+    EVENT: () => goals(db, q), TRANSFER: () => transferItems(db, q), FINE: () => fineItems(db, q), ACHIEVEMENT: () => achievementItems(db, q), PHOTO: () => photoItems(db, q),
   };
   const items = (await loaders[target.type]?.()) ?? [];
   return items[0] ? (await withTalk(db, items, viewer))[0]! : null;

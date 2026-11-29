@@ -74,6 +74,9 @@ const ERRORS = {
   "league-not-found": "No league has that code. Check it and try again.",
   "league-limit": "You're in as many leagues as you can be. Leave one first.",
   "league-not-member": "That league is private. Join it with its code to see the table.",
+  "photo-closed": "Photos open when the teams lock, 3 hours before kick-off.",
+  "photo-limit": "That's as many photos as you can add this gameweek. Remove one to add another.",
+  "photo-not-yours": "Only whoever added a photo, or an organizer, can take it down.",
 } as const;
 
 const NOTICES = {
@@ -124,6 +127,8 @@ const NOTICES = {
   "league-created": "League created. Share its code with your friends.",
   "league-joined": "You're in the league.",
   "league-left": "You left the league.",
+  photo: "Photo added.",
+  "photo-removed": "Photo removed.",
 } as const;
 
 /** The error text for a URL code, or null if the code is unknown. */

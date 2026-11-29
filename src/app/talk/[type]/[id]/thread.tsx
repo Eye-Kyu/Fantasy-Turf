@@ -9,6 +9,8 @@ import { getTalk, listMentionables } from "@/server/talk";
 import { Notices } from "../../../components";
 import { FeedCard } from "../../../feed/feed-card";
 import { Talk } from "../../../social/talk";
+import { can } from "@/lib/auth/permissions";
+import { removePhotoAction } from "../../../photos/actions";
 
 const paramsSchema = z.object({ type: z.enum(SOCIAL_TARGETS.map((t) => t.toLowerCase()) as [string, ...string[]]), id: z.uuid() });
 
@@ -36,6 +38,12 @@ export async function TalkThread({ target, error, saved }: { target: SocialTarge
     <>
       <Notices error={error} saved={saved} />
       <FeedCard entry={item} page={own} now={new Date()} withThreadLink={false} />
+      {item.kind === "photo" && (item.uploaderUserId === user.userId || can(user.role, "moderateComments")) && (
+        <form action={removePhotoAction}>
+          <input type="hidden" name="photoId" value={target.id} />
+          <button type="submit" className="small ghost">Remove photo</button>
+        </form>
+      )}
       <Talk target={target} talk={talk} withReactions={false} page={own} people={people} placeholder="Add to the talk…" />
     </>
   );
