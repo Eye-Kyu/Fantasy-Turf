@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { playerCardHref } from "@/lib/links";
 import { CalendarDays, CircleCheck, CircleExclamationPoint, Gavel, ListOrdered, Trophy, Users, type LucideIcon } from "lucide-react";
 import { EVENT_POINTS, LOW_CONCEDE } from "@/lib/constants";
 import { errorMessage, noticeMessage } from "./messages";
@@ -78,7 +79,7 @@ export function PointsTable({ rows }: { rows: PointsRow[] }) {
                 <details className="explain">
                   <summary><Avatar playerId={row.playerId} name={row.displayName} size="xs" />{row.displayName}</summary>
                   <PointsExplained row={row} />
-                  <a href={`/players/${row.playerId}`}>Profile</a>
+                  <Link href={playerCardHref(row.playerId)} scroll={false}>Profile</Link>
                 </details>
               </td>
               <td>{row.matchesPlayed}</td><td>{row.goals}</td><td>{row.assists}</td>
@@ -135,7 +136,7 @@ export function FineList({ fines, voidAction, viewerUserId, appeal, resolve }: {
       {fines.map((fine) => (
         <li key={fine.id} className={fine.voidedAt ? "voided" : ""}>
           <span className="row-main">
-            <span className="row-title"><a href={`/players/${fine.playerId}`}>{fine.playerName}</a>, {fine.violation}</span>
+            <span className="row-title"><Link href={playerCardHref(fine.playerId)} scroll={false}>{fine.playerName}</Link>, {fine.violation}</span>
             <span className="meta">
               GW{fine.gameweekNumber}
               {fine.note ? `, ${fine.note}` : ""}

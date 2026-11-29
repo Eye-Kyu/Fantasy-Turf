@@ -90,13 +90,28 @@ function Headline({ item }: { item: FeedItem }) {
   }
 }
 
-/** Where the item's details live (the match, the gameweek, the market). */
-function detailHref(item: FeedItem): string | null {
-  if (item.kind === "goal" || item.kind === "result") return `/matches/${item.matchId}`;
-  if (item.kind === "potw") return `/gameweeks/${item.gameweekId}#vote`;
-  if (item.kind === "prices") return "/fantasy";
-  return null;
+/**
+ * Where a tap anywhere on the card leads: the talk for a goal, fine or transfer (or the
+ * match, when the talk is already open), the match for a result, the vote, the market.
+ * Null when there is nowhere further to go (a fine or transfer whose talk is open).
+ */
+function openHref(item: FeedItem, inThread: boolean): string | null {
+  switch (item.kind) {
+    case "goal": return inThread ? `/matches/${item.matchId}` : targetHref(item.target!);
+    case "result": return `/matches/${item.matchId}`;
+    case "fine":
+    case "transfer": return inThread ? null : targetHref(item.target!);
+    case "potw": return `/gameweeks/${item.gameweekId}#vote`;
+    case "prices": return "/fantasy?tab=transfers";
+    case "bets": return "/bets";
+  }
 }
+
+/** What the card's tap target says to a screen reader. */
+const OPEN_LABEL: Record<FeedKind, string> = {
+  goal: "Open the goal", result: "Open the match", fine: "Open the fine", transfer: "Open the transfer",
+  potw: "Open the vote", prices: "Open the market", bets: "Open bets",
+};
 
 /**
  * One feed item: who, what, when, and what people made of it (reactions you can tap and
@@ -106,11 +121,14 @@ export function FeedCard({ entry, page, now, withThreadLink = true }: { entry: F
   const Icon = ICON[entry.kind];
   const key = feedItemKey(entry);
   const people = faces(entry);
-  const details = detailHref(entry);
+  const open = openHref(entry, !withThreadLink);
   return (
     <article className={`feed-card feed-${entry.kind}`} id={`f-${key}`}>
+      {open && <Link href={open} className="feed-open" aria-label={OPEN_LABEL[entry.kind]} scroll={false} />}
       <div className="feed-top">
-        {people.length === 1 ? <Avatar playerId={people[0]!.playerId} name={people[0]!.name} size="m" /> : people.length > 1 ? (
+        {people.length === 1 ? (
+          <Link href={playerCardHref(people[0]!.playerId)} scroll={false} aria-label={people[0]!.name}><Avatar playerId={people[0]!.playerId} name={people[0]!.name} size="m" /></Link>
+        ) : people.length > 1 ? (
           <AvatarStack people={people.map((p) => ({ playerId: p.playerId, name: p.name }))} size="s" max={3} />
         ) : (
           <span className="feed-icon" aria-hidden="true"><Icon /></span>
@@ -123,7 +141,6 @@ export function FeedCard({ entry, page, now, withThreadLink = true }: { entry: F
             {"matchNumber" in entry && <>, match {entry.matchNumber}</>}
             <span aria-hidden="true"> · </span>
             <time dateTime={entry.at.toISOString()}>{formatAgo(entry.at, now)}</time>
-            {details && <> <span aria-hidden="true"> · </span><Link href={details}>Details</Link></>}
           </p>
         </div>
       </div>
@@ -131,7 +148,7 @@ export function FeedCard({ entry, page, now, withThreadLink = true }: { entry: F
         <div className="feed-talk">
           <ReactionBar targetType={entry.target.type} targetId={entry.target.id} back={`${page}#f-${key}`} reactions={entry.talk.reactions} action={reactionAction} compact />
           {withThreadLink && (
-            <Link href={targetHref(entry.target)} className="feed-comments">
+            <Link href={targetHref(entry.target)} className="feed-comments" scroll={false}>
               <MessageCircle aria-hidden="true" />
               {entry.talk.comments > 0 ? `${entry.talk.comments} comment${entry.talk.comments === 1 ? "" : "s"}` : "Comment"}
             </Link>

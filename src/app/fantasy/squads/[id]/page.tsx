@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { playerCardHref } from "@/lib/links";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -79,7 +80,7 @@ function LineupPitch({ score }: { score: SquadScore }) {
       <Shirt />
       {p.captain && <span className="cap-badge" title={`Captain (scores ${score.chip === "TRIPLE_CAPTAIN" ? "triple" : "double"})`}>C</span>}
       <span className="plate">
-        <Link href={`/players/${p.playerId}`} className="plate-name" title={p.displayName}>{shirtName(p.displayName)}</Link>
+        <Link href={playerCardHref(p.playerId)} scroll={false} className="plate-name" title={p.displayName}>{shirtName(p.displayName)}</Link>
         <span className="plate-meta">{p.points} pts{p.role === "substitute" ? " · on" : p.role === "boosted" ? " · boost" : ""}</span>
       </span>
     </div>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { playerCardHref } from "@/lib/links";
 import { getDb } from "@/db/client";
 import { requireUser } from "@/server/current-user";
 import { listPlayers } from "@/server/players";
@@ -23,7 +24,7 @@ export default async function PlayersPage() {
         <ul className="plain card">
           {players.map((player) => (
             <li key={player.id}>
-              <Link href={`/players/${player.id}`} className="row-title person"><Avatar playerId={player.id} name={player.displayName} />{player.displayName}</Link>
+              <Link href={playerCardHref(player.id)} scroll={false} className="row-title person"><Avatar playerId={player.id} name={player.displayName} />{player.displayName}</Link>
               <span className="row-actions">
                 <FormBars points={recent.form.get(player.id) ?? []} gameweeks={recent.gameweeks} />
                 <span className="row-figure" title="Rating">{Math.round(player.rating)}</span>
