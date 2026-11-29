@@ -102,7 +102,6 @@ const NOTICES = {
   "gameweek-created": "Gameweek added.",
   comment: "Comment posted.",
   "comment-removed": "Comment removed.",
-  reaction: "Reaction saved.",
   vote: "Vote saved.",
 } as const;
 

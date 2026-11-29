@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import { listSeasons } from "@/server/calendar";
 import { requireUser } from "@/server/current-user";
 import { getPartnerships, getSeasonAwards } from "@/server/stats";
+import { TableNav } from "../components";
 
 const AWARD_ICON: Record<string, LucideIcon> = {
   "Golden boot": Goal, "Top assister": Send, "Best partnership": Handshake, "Longest streak": Flame, "Player of the month": Star,
@@ -16,6 +17,7 @@ export default async function AwardsPage() {
     return (
       <main>
         <h1>Awards</h1>
+        <TableNav current="/awards" />
         <div className="empty"><p>There is no season yet.</p></div>
       </main>
     );
@@ -42,6 +44,7 @@ export default async function AwardsPage() {
         <h1>Awards</h1>
         <p>{season.name}. {awards.final ? "Final." : "Provisional until every gameweek is locked."}</p>
       </header>
+      <TableNav current="/awards" />
       <ul className="awards">
         {rows.map(([label, who, value]) => {
           const Icon = AWARD_ICON[label]!;

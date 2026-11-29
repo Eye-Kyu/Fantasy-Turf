@@ -245,9 +245,13 @@ notifications (the masthead bell, `/notifications`) cover fines, appeals, commen
 Social only: none of these change points, ratings or bets (`src/server/social.ts`, rules in
 `src/lib/social.ts`, limits in `SOCIAL` in constants).
 
-- **Banter** on every match page: reactions (fire, goat, clap, laugh, shock; tap to toggle,
-  one of each per person) and comments up to 280 characters. Authors remove their own,
-  organizers anyone's (`moderateComments`); removal is soft.
+- **Talk** (`src/server/talk.ts`, UI in `src/app/social/`): reactions (fire, goat, clap, laugh,
+  shock; tap to toggle, one of each per person, shown at once) and comments up to 280 characters
+  on any social target: a match (its Banter), a goal or other event, a transfer, a fine or a
+  gameweek (`SOCIAL_TARGETS` in `src/lib/domain.ts`). Authors remove their own, organizers anyone's
+  (`moderateComments`); removal is soft. **@mentions** (`mentionSegments` in `src/lib/social.ts`:
+  display, short or shirt name; a name two players share mentions nobody) notify the person;
+  the target's owner and the thread hear about other comments. Reply starts the box with "@Name".
 - **Player of the week**: anyone signed in votes for one player who played that gameweek
   (not themselves), from kick-off until 48 hours later, and may change their vote while it is
   open. The running count is hidden until it closes; ties are shared.
@@ -257,7 +261,19 @@ Social only: none of these change points, ratings or bets (`src/server/social.ts
   PNG at `/api/gameweeks/[id]/card`.
 - **Revealed squads**: any manager's lineup for a gameweek whose deadline has passed, from the
   fantasy leaderboard (`/fantasy/squads/[id]`); the open gameweek stays private.
-- **Masthead**: signed in, the top bar shows the player's own name and picture.
+- **Home**: one raised **game-day card** for the gameweek that kicked off in the last 48 hours,
+  else the next one (`pickHomeGameweek`), in four phases (`homePhase` in `src/lib/gameweek.ts`):
+  RSVP and pick your team until the lock, teams out and bets until kick-off, live for 3 hours
+  (`LIVE_HOURS`, or until the gameweek locks), then results and the vote. Below it **the touchline**,
+  a feed of goals, results, fines, transfers, player of the week, price moves and bet winners,
+  newest first, each with reactions and a comment count (`src/server/feed.ts`, merged and paged by
+  `mergeFeed` in `src/lib/feed.ts`, `FEED.PAGE_SIZE` per page, "Show earlier" pages by time).
+  Goals, transfers and fines have their thread at `/talk/[type]/[id]`; matches and gameweeks keep theirs.
+- **Masthead**: signed in, the top bar shows the player's own name and picture, which open the Me menu
+  (profile, bets, notifications, sign out). Four sections: Home, Games, Fantasy, Table; Table holds
+  points, awards and players as tabs (`TableNav` in `src/app/components.tsx`).
+- **Faces**: every `Avatar` points at `/api/players/[id]/picture`, which draws initials for someone
+  without a picture (`initialsAvatarSvg` in `src/lib/names.ts`).
 
 ## Player profiles and awards
 
@@ -300,7 +316,7 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `fantasy_chips` | Chips played: squad, gameweek, chip; unique per squad and chip (once a season) and per squad and gameweek (one at a time) |
 | `bets` | Points-based bets and resolution |
 | `point_adjustments` | Manual season leaderboard points (bonus or penalty) with a reason; voided, never deleted |
-| `match_comments`, `match_reactions` | Banter on a match: short comments (soft-removed) and one reaction of each kind per person |
+| `social_comments`, `social_reactions` | Talk on any social target (type + id, no foreign key; a match deleted before the lock takes its talk with it): short comments (soft-removed) and one reaction of each kind per person. Migration 0016 moved the old match banter here |
 | `player_of_week_votes` | One player of the week vote per user per gameweek |
 | `attendance_audit_logs` | Organizer changes to someone else's RSVP or attendance: who, when, before and after |
 | `fine_appeals` | One appeal per fine: reason, status (open, upheld, rejected), who decided and their reply |
@@ -406,3 +422,4 @@ in `.env` at it. Never edit an applied migration; change the schema and run
     personal gameweek summary, rank movement, head-to-head (`/fantasy/compare`), price movers and form (`src/server/form.ts`);
     live refresh on match and fantasy pages; pending presses, toasts, micro-animations, offline banner, install button.
     Drag-and-drop sorting, mini-leagues, Swahili copy and the server-side launch items (HTTPS, rate limits, backups) were left out.
+15. Home feed (done): the phased game-day card and the touchline feed on `/`, with `/talk/[type]/[id]` threads

@@ -8,8 +8,9 @@ export const EVENT_TYPES = ["GOAL", "ASSIST", "SAVE", "KEY_TACKLE"] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 /**
- * Reactions anyone can leave on a match, one of each per person. The `match_reaction`
- * enum is built from this list; the emoji drawn for each is in src/lib/social.ts.
+ * Reactions anyone can leave on a match or any other social target, one of each per
+ * person. The `match_reaction` enum (named before reactions went beyond matches) is built
+ * from this list; the emoji drawn for each is in src/lib/social.ts.
  */
 export const REACTIONS = ["FIRE", "GOAT", "CLAP", "LAUGH", "SHOCK"] as const;
 
@@ -22,3 +23,18 @@ export type Reaction = (typeof REACTIONS)[number];
 export const CHIPS = ["TRIPLE_CAPTAIN", "BENCH_BOOST", "FREE_HIT"] as const;
 
 export type Chip = (typeof CHIPS)[number];
+
+/**
+ * What a comment or reaction can be attached to: a match, one match event (a goal), a
+ * transfer, a fine or a whole gameweek. The `social_target` enum is built from this list;
+ * which row each points at is checked in src/server/social.ts.
+ */
+export const SOCIAL_TARGETS = ["MATCH", "EVENT", "TRANSFER", "FINE", "GAMEWEEK"] as const;
+
+export type SocialTargetType = (typeof SOCIAL_TARGETS)[number];
+
+/** A thing people can react to and talk about. */
+export interface SocialTarget {
+  type: SocialTargetType;
+  id: string;
+}

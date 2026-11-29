@@ -17,3 +17,35 @@ export function areTeamsLocked(kickoffAt: Date, now: Date): boolean {
 export function areRsvpsOpen(kickoffAt: Date, now: Date): boolean {
   return !areTeamsLocked(kickoffAt, now);
 }
+
+/**
+ * Where the home screen's game-day card stands for a gameweek:
+ * - "rsvp": answer and pick your team, until the lock;
+ * - "locked": teams are out, predictions and bets are open, until kick-off;
+ * - "live": the matches are on, for LIVE_HOURS from kick-off (or until the gameweek locks);
+ * - "after": the results, the vote and kudos, for the rest of the vote window.
+ */
+export type HomePhase = "rsvp" | "locked" | "live" | "after";
+
+/** How long after kick-off the home card shows the matches as live. */
+export const LIVE_HOURS = 3;
+
+export function homePhase(gameweek: { kickoffAt: Date; lockedAt: Date | null }, now: Date): HomePhase {
+  const t = now.getTime();
+  if (!areTeamsLocked(gameweek.kickoffAt, now)) return "rsvp";
+  if (t < gameweek.kickoffAt.getTime()) return "locked";
+  if (!gameweek.lockedAt && t < gameweek.kickoffAt.getTime() + LIVE_HOURS * MS_PER_HOUR) return "live";
+  return "after";
+}
+
+/**
+ * The gameweek the home screen is about: one that kicked off within the last
+ * `recentHours` (its results and vote still matter), else the next one to kick off,
+ * else none. Expects the gameweeks of one season in any order.
+ */
+export function pickHomeGameweek<T extends { kickoffAt: Date }>(gameweeks: readonly T[], now: Date, recentHours: number): T | null {
+  const t = now.getTime();
+  const byKickoff = [...gameweeks].sort((a, b) => a.kickoffAt.getTime() - b.kickoffAt.getTime());
+  const recent = byKickoff.filter((g) => g.kickoffAt.getTime() <= t && t - g.kickoffAt.getTime() < recentHours * MS_PER_HOUR).at(-1);
+  return recent ?? byKickoff.find((g) => g.kickoffAt.getTime() > t) ?? null;
+}

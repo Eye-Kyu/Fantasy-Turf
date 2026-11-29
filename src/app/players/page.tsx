@@ -4,7 +4,7 @@ import { requireUser } from "@/server/current-user";
 import { listPlayers } from "@/server/players";
 import { getCurrentSeason } from "@/server/fantasy";
 import { getRecentForm } from "@/server/form";
-import { FormBars } from "../components";
+import { Avatar, FormBars, TableNav } from "../components";
 
 export default async function PlayersPage() {
   await requireUser();
@@ -15,14 +15,15 @@ export default async function PlayersPage() {
 
   return (
     <main>
-      <h1>Players</h1>
+      <header className="page-head"><h1>Players</h1></header>
+      <TableNav current="/players" />
       {players.length === 0 ? (
         <div className="empty"><p>No players yet.</p></div>
       ) : (
         <ul className="plain card">
           {players.map((player) => (
             <li key={player.id}>
-              <Link href={`/players/${player.id}`} className="row-title">{player.displayName}</Link>
+              <Link href={`/players/${player.id}`} className="row-title person"><Avatar playerId={player.id} name={player.displayName} />{player.displayName}</Link>
               <span className="row-actions">
                 <FormBars points={recent.form.get(player.id) ?? []} gameweeks={recent.gameweeks} />
                 <span className="row-figure" title="Rating">{Math.round(player.rating)}</span>

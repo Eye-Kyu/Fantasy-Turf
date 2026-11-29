@@ -66,7 +66,8 @@ export interface GameweekRecap {
   gameweekNumber: number;
   /** False until the gameweek is locked: figures may still change. */
   final: boolean;
-  results: { matchNumber: number; teams: SummaryTeam[] }[];
+  /** One per match; `matchId` is there for links on screen (the message does not need it). */
+  results: { matchNumber: number; matchId?: string; teams: SummaryTeam[] }[];
   topScorers: RecapLeader | null;
   topAssisters: RecapLeader | null;
   topPoints: RecapLeader | null;

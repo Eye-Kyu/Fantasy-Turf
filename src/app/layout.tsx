@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Gabarito, Manrope } from "next/font/google";
-import { Bell, LogIn, UserRound } from "lucide-react";
+import { Bell, LogIn } from "lucide-react";
 import { getDb } from "@/db/client";
 import { can } from "@/lib/auth/permissions";
 import { getCurrentUser } from "@/server/current-user";
@@ -9,6 +9,7 @@ import { unreadCount } from "@/server/notifications";
 import { logoutAction } from "./auth-actions";
 import { NavTabs, type NavItem } from "./nav-tabs";
 import { SignOutButton } from "./sign-out";
+import { MeMenu } from "./me-menu";
 import { PendingForms } from "./pending-forms";
 import { OfflineBanner } from "./app-shell";
 import { Suspense } from "react";
@@ -26,13 +27,13 @@ export const viewport = { themeColor: "#03160e" };
 const gabarito = Gabarito({ subsets: ["latin"], weight: ["800"], variable: "--font-gabarito", display: "swap" });
 const manrope = Manrope({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-manrope", display: "swap" });
 
+// Four sections, so the phone tab bar has room to breathe. Awards and players live under
+// Table, bets under each match and the Me menu (see nav-tabs.tsx for which tab lights up).
 const SECTIONS: NavItem[] = [
+  { href: "/", label: "Home" },
   { href: "/gameweeks", label: "Games" },
   { href: "/fantasy", label: "Fantasy" },
-  { href: "/leaderboard", label: "Leaderboard", short: "Table" },
-  { href: "/awards", label: "Awards" },
-  { href: "/bets", label: "Bets" },
-  { href: "/players", label: "Players" },
+  { href: "/leaderboard", label: "Table" },
 ];
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -52,23 +53,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <header className="masthead">
           <nav className="masthead-inner">
             <div className="masthead-top">
-              {user?.displayName ? (
-                // Signed in, the masthead greets the player rather than naming the app.
-                <Link href="/" className="brand" aria-label={`${user.displayName}, home`}>
-                  {user.pictureVersion !== null && user.playerId ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={`/api/players/${user.playerId}/picture?v=${user.pictureVersion}`} alt="" width={36} height={36} className="crest crest-photo" />
-                  ) : (
-                    <span className="crest" aria-hidden="true">{user.displayName.slice(0, 1).toUpperCase()}</span>
-                  )}
-                  <span className="brand-name">{user.displayName}</span>
-                </Link>
-              ) : (
-                <Link href="/" className="brand" aria-label="Turf Gong, home">
-                  <span className="crest" aria-hidden="true">TG</span>
-                  <span>Turf Gong</span>
-                </Link>
-              )}
+              <Link href="/" className="brand" aria-label="Turf Gong, home">
+                <span className="crest" aria-hidden="true">TG</span>
+                <span className="brand-name">Turf Gong</span>
+              </Link>
               <div className="account">
                 {user ? (
                   <>
@@ -76,12 +64,19 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                       <Bell aria-hidden="true" />
                       {unread > 0 && <span className="bell-count" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
                     </Link>
-                    {user.playerId && (
-                      <Link href={`/players/${user.playerId}`} className="account-link" aria-label="My profile">
-                        <UserRound aria-hidden="true" /><span>My profile</span>
-                      </Link>
-                    )}
-                    <SignOutButton action={logoutAction} />
+                    <MeMenu
+                      name={user.displayName ?? "You"}
+                      playerId={user.playerId}
+                      picture={
+                        user.playerId ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={`/api/players/${user.playerId}/picture${user.pictureVersion !== null ? `?v=${user.pictureVersion}` : ""}`} alt="" width={36} height={36} className="crest crest-photo" />
+                        ) : (
+                          <span className="crest" aria-hidden="true">{(user.displayName ?? "?").slice(0, 1).toUpperCase()}</span>
+                        )
+                      }
+                      signOut={<SignOutButton action={logoutAction} />}
+                    />
                   </>
                 ) : (
                   <Link href="/login" className="account-link"><LogIn aria-hidden="true" /><span>Sign in</span></Link>

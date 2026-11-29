@@ -1,6 +1,6 @@
 import { pgEnum } from "drizzle-orm/pg-core";
 import { USER_ROLES } from "../../lib/auth/roles";
-import { CHIPS, EVENT_TYPES, REACTIONS } from "../../lib/domain";
+import { CHIPS, EVENT_TYPES, REACTIONS, SOCIAL_TARGETS } from "../../lib/domain";
 
 // Values come from src/lib/auth/roles.ts (see there for what each role may do).
 export const userRole = pgEnum("user_role", USER_ROLES);
@@ -25,6 +25,9 @@ export const betStatus = pgEnum("bet_status", ["OPEN", "WON", "LOST", "VOID"]);
 
 // Values come from src/lib/domain.ts (see there; the emoji live in src/lib/social.ts).
 export const matchReaction = pgEnum("match_reaction", REACTIONS);
+
+// What a comment or reaction is attached to (src/lib/domain.ts).
+export const socialTarget = pgEnum("social_target", SOCIAL_TARGETS);
 
 // Values come from src/lib/domain.ts (what each chip does is in src/lib/fantasy.ts).
 export const fantasyChip = pgEnum("fantasy_chip", CHIPS);
