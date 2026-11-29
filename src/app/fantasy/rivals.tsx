@@ -36,7 +36,7 @@ export function DuelsCard({ duels }: { duels: DuelView[] }) {
                     Gameweek {d.gameweekNumber}
                     {d.status === "PENDING" && (d.challenged ? (d.open ? ", waiting for your answer" : ", not answered in time") : d.open ? ", waiting for their answer" : ", never answered")}
                     {d.status === "DECLINED" && ", declined"}
-                    {d.status === "ACCEPTED" && !d.score && ", on"}
+                    {d.status === "ACCEPTED" && !d.score && ", accepted: game on"}
                   </span>
                 </span>
                 {d.status === "PENDING" && d.challenged && d.open ? (

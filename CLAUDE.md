@@ -473,3 +473,8 @@ in `.env` at it. Never edit an applied migration; change the schema and run
     live refresh on match and fantasy pages; pending presses, toasts, micro-animations, offline banner, install button.
     Drag-and-drop sorting, mini-leagues, Swahili copy and the server-side launch items (HTTPS, rate limits, backups) were left out.
 15. Home feed (done): the phased game-day card and the touchline feed on `/`, with `/talk/[type]/[id]` threads
+16. Engagement and simpler UX (done): instant taps (`src/app/instant.tsx`: forms send `_stay` and refresh in place),
+    comment threads and player cards as sheets (`src/app/@sheet`), whole feed cards tappable, organizer tools moved
+    to Run game day (`/gameweeks/[id]/run`) and match review (`/matches/[id]/review`), fantasy Team / Transfers /
+    Points tabs, phone push with reminders, score predictions, goal of the week, props, achievements, duels,
+    mini-leagues and game-day photos (each described under Social features and Notifications).

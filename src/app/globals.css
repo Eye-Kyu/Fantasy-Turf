@@ -1113,7 +1113,7 @@ button.prop-tag.mine { background: var(--color-accent); color: var(--color-accen
 .photo-preview { width: 100%; max-height: 22rem; object-fit: contain; border-radius: var(--radius-control); background: var(--color-paper-3); }
 .photo-tags { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
 .photo-tags legend { font-weight: 700; font-size: var(--text-sm); margin-bottom: var(--space-2xs); }
-.feed-photo { margin: 0; display: grid; gap: var(--space-2xs); }
-.feed-photo img { width: 100%; height: auto; max-height: 26rem; object-fit: cover; border-radius: var(--radius-control); background: var(--color-paper-3); }
-.sheet .feed-photo img { object-fit: contain; max-height: 60dvh; }
-.feed-photo figcaption { font-size: var(--text-sm); color: var(--color-muted); }
+.feed-picture { margin: 0; display: grid; gap: var(--space-2xs); }
+.feed-picture img { width: 100%; height: auto; max-height: 26rem; object-fit: cover; border-radius: var(--radius-control); background: var(--color-paper-3); }
+.sheet .feed-picture img { object-fit: contain; max-height: 60dvh; }
+.feed-picture figcaption { font-size: var(--text-sm); color: var(--color-muted); }

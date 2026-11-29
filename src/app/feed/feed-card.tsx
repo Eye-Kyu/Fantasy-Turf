@@ -183,7 +183,7 @@ export function FeedCard({ entry, page, now, withThreadLink = true }: { entry: F
         </div>
       </div>
       {entry.kind === "photo" && (
-        <figure className="feed-photo">
+        <figure className="feed-picture">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`/api/photos/${entry.target!.id}${withThreadLink ? "?size=thumb" : ""}`} alt={entry.caption ?? "A game-day photo"} width={withThreadLink ? PHOTOS.THUMB_SIZE : entry.width} height={withThreadLink ? PHOTOS.THUMB_SIZE : entry.height} loading="lazy" decoding="async" />
           {entry.caption && <figcaption>{entry.caption}</figcaption>}
