@@ -127,6 +127,48 @@
       "when": 1795938744388,
       "tag": "0017_drop_match_social",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795943070996,
+      "tag": "0018_push",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795943659937,
+      "tag": "0019_predictions",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795944120484,
+      "tag": "0020_gotw_and_props",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795944818681,
+      "tag": "0021_achievements",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795945309826,
+      "tag": "0022_duels_and_leagues",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795945953935,
+      "tag": "0023_photos",
+      "breakpoints": true
     }
   ]
 }

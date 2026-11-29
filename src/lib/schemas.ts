@@ -5,8 +5,8 @@
 import { SHIRT_NAME_MAX } from "./names";
 import { z } from "zod";
 import { normalizePhone } from "./phone";
-import { MAX_ADJUSTMENT_POINTS, MAX_FINE_POINTS, PLAYERS_PER_SIDE, SOCIAL, SQUAD } from "./constants";
-import { CHIPS, EVENT_TYPES, REACTIONS, SOCIAL_TARGETS } from "./domain";
+import { MAX_ADJUSTMENT_POINTS, MAX_FINE_POINTS, PLAYERS_PER_SIDE, PREDICTION, SOCIAL, SQUAD } from "./constants";
+import { CHIPS, EVENT_TYPES, PROP_TAGS, REACTIONS, SOCIAL_TARGETS } from "./domain";
 import { parseNairobiDateTime } from "./time";
 
 const email = z.string().trim().toLowerCase().pipe(z.email());
@@ -264,3 +264,20 @@ export const removeCommentSchema = z.object({ commentId: z.uuid(), back: localPa
 export const reactionSchema = z.object({ ...targetFields, reaction: z.enum(REACTIONS) });
 
 export const voteSchema = z.object({ gameweekId: z.uuid(), playerId: z.uuid() });
+
+const predictedGoals = z.coerce.number().int().min(0).max(PREDICTION.MAX_GOALS);
+export const goalVoteSchema = z.object({ gameweekId: z.uuid(), eventId: z.uuid() });
+
+export const propsSchema = z.object({ matchId: z.uuid(), playerId: z.uuid(), tag: z.enum(PROP_TAGS) });
+
+export const challengeSchema = z.object({ opponentSquadId: z.uuid(), back: localPath });
+
+export const duelResponseSchema = z.object({ duelId: z.uuid(), accept: z.enum(["true", "false"]).transform((v) => v === "true") });
+
+export const leagueNameSchema = z.object({ name: z.string().trim().min(3).max(40) });
+
+export const leagueCodeSchema = z.object({ code: z.string().trim().min(4).max(10).regex(/^[A-Za-z0-9]+$/) });
+
+export const leagueIdSchema = z.object({ leagueId: z.uuid() });
+
+export const predictionSchema = z.object({ matchId: z.uuid(), side1: predictedGoals, side2: predictedGoals, back: localPath });

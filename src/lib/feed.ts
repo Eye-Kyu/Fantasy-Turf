@@ -1,8 +1,9 @@
 /**
  * The home feed: what happened in the league, newest first, gathered from goals, results,
- * fines, transfers, the player of the week, price moves and bet wins. Each source is
+ * fines, transfers, the player of the week, price moves, bet wins and badges. Each source is
  * loaded on its own (src/server/feed.ts); this file merges and pages them. Pure.
  */
+import type { AchievementKind } from "@/lib/achievements";
 import type { SocialTarget } from "@/lib/domain";
 
 /** A player as the feed names them. */
@@ -22,18 +23,23 @@ interface FeedBase {
 export type FeedItem = FeedBase &
   (
     | { kind: "goal"; matchId: string; matchNumber: number; scorer: FeedPerson; assister: FeedPerson | null }
-    | { kind: "result"; matchId: string; matchNumber: number; teams: { name: string; goals: number }[]; motm: FeedPerson | null }
+    | { kind: "result"; matchId: string; matchNumber: number; teams: { name: string; goals: number }[]; motm: FeedPerson | null; calledIt: FeedPerson[] }
     | { kind: "fine"; player: FeedPerson; violation: string; points: number }
     | { kind: "transfer"; manager: FeedPerson; out: FeedPerson; in: FeedPerson }
     | { kind: "potw"; gameweekId: string; winners: FeedPerson[]; votes: number }
+    | { kind: "gotw"; gameweekId: string; goals: { matchId: string; matchNumber: number; scorer: FeedPerson; assister: FeedPerson | null }[]; votes: number }
     | { kind: "prices"; risers: (FeedPerson & { change: number })[]; fallers: (FeedPerson & { change: number })[] }
     | { kind: "bets"; winners: (FeedPerson & { won: number })[] }
+    | { kind: "achievement"; player: FeedPerson; achievement: AchievementKind }
+    | { kind: "photo"; uploader: FeedPerson; uploaderUserId: string; caption: string | null; tagged: FeedPerson[]; width: number; height: number }
+    | { kind: "duel"; id: string; challenger: FeedPerson & { points: number }; opponent: FeedPerson & { points: number } }
   );
 
 export type FeedKind = FeedItem["kind"];
 
 /** A stable key for an item (React keys, anchors). */
 export function feedItemKey(item: FeedItem): string {
+  if (item.kind === "duel") return `duel-${item.id}`;
   return item.target ? `${item.kind}-${item.target.id}` : `${item.kind}-${item.gameweekNumber}-${item.at.getTime()}`;
 }
 

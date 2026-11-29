@@ -4,7 +4,17 @@
  */
 import { leaders } from "@/lib/awards";
 import { SOCIAL } from "@/lib/constants";
-import { REACTIONS, type Reaction, type SocialTarget } from "@/lib/domain";
+import { type PropTag, REACTIONS, type Reaction, type SocialTarget } from "@/lib/domain";
+
+/** What each props tag (src/lib/domain.ts) says, and its emoji. */
+export const PROP_LABEL: Record<PropTag, { label: string; emoji: string }> = {
+  WALL: { label: "The Wall", emoji: "🧱" },
+  ENGINE: { label: "Engine", emoji: "⚙️" },
+  MAGIC: { label: "Magic feet", emoji: "✨" },
+  LEADER: { label: "Leader", emoji: "📣" },
+  SNIPER: { label: "Sniper", emoji: "🎯" },
+  VISION: { label: "Vision", emoji: "👀" },
+};
 
 /** How each reaction (src/lib/domain.ts) is drawn. */
 export const REACTION_EMOJI: Record<Reaction, { emoji: string; label: string }> = {

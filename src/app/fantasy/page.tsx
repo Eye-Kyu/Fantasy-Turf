@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  Armchair, ArrowLeftRight, TrendingUp, Check, Clock, Crown, History, ListOrdered, Plus, Repeat, Sparkles, UserPlus, X, Zap, type LucideIcon,
+  Armchair, ArrowLeftRight, TrendingUp, Check, Clock, Crown, History, ListOrdered, Plus, Repeat, Shirt, Sparkles, UserPlus, X, Zap, type LucideIcon,
 } from "lucide-react";
 import { getDb } from "@/db/client";
 import { CAPTAIN_MULTIPLIER, FANTASY_BUDGET, PLAYERS_PER_SIDE, SQUAD, TRIPLE_CAPTAIN_MULTIPLIER } from "@/lib/constants";
@@ -13,8 +13,11 @@ import { requireUser } from "@/server/current-user";
 import { getCurrentSeason, getLineupForDisplay, getOpenGameweek, getSquad, hasTransferFor, listMarket } from "@/server/fantasy";
 import { getFantasyLeaderboard, getSquadScores } from "@/server/fantasy-points";
 import { getPriceMoves, getRecentForm } from "@/server/form";
-import { FormBars, Notices } from "../components";
+import { FormBars, Notices, SubTabs } from "../components";
 import { LineupEditor } from "./lineup-editor";
+import { DuelsCard, LeaguesCard } from "./rivals";
+import { listMyDuels } from "@/server/duels";
+import { listMyLeagues } from "@/server/leagues";
 import { LiveRefresh } from "../live-refresh";
 import { CountUp } from "../count-up";
 import {
@@ -27,9 +30,18 @@ const CHIP_ICON: Record<Chip, LucideIcon> = { TRIPLE_CAPTAIN: Crown, BENCH_BOOST
 
 type MarketPlayer = Awaited<ReturnType<typeof listMarket>>[number];
 
-export default async function FantasyPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
+/** The fantasy page's three views. */
+const TABS = [
+  { key: "team", label: "Team", Icon: Shirt },
+  { key: "transfers", label: "Transfers", Icon: ArrowLeftRight },
+  { key: "points", label: "Points", Icon: ListOrdered },
+] as const;
+type Tab = (typeof TABS)[number]["key"];
+
+export default async function FantasyPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; tab?: string }> }) {
   const user = await requireUser();
-  const { error, saved } = await searchParams;
+  const { error, saved, tab: tabParam } = await searchParams;
+  const tab: Tab = TABS.some((t) => t.key === tabParam) ? (tabParam as Tab) : "team";
   const db = getDb();
   const season = await getCurrentSeason(db);
   if (!season) {
@@ -103,17 +115,14 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
   const captainId = lineup.find((e) => e.isCaptain)?.playerId;
   const captainTimes = chips.active === "TRIPLE_CAPTAIN" ? "triple" : "double";
   const countdown = open ? formatCountdown(teamsLockAt(open.kickoffAt), new Date()) : null;
+  const [myDuels, myLeagues] = tab === "points"
+    ? [await listMyDuels(db, { userId: user.userId, role: user.role }, season.id), await listMyLeagues(db, user.userId, season.id)]
+    : [[], []];
 
   return (
     <main>
       <section className="band">
-        <div className="section-head">
-          <h1>My squad</h1>
-          <span className="row-links">
-            <Link href={`/fantasy/squads/${squad.id}`} className="button small ghost"><History aria-hidden="true" />Past lineups</Link>
-            <Link href="/fantasy/leaderboard" className="button small ghost"><ListOrdered aria-hidden="true" />Fantasy leaderboard</Link>
-          </span>
-        </div>
+        <h1>My squad</h1>
         <dl className="band-figures">
           {live && (
             <div className="live-figure"><dt><span className="status live pulse">Live</span> {live.gameweekName} so far</dt><dd className="lead"><CountUp value={live.total} /></dd></div>
@@ -125,24 +134,54 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
           <div><dt>In the bank</dt><dd>{money(squad.bank)}</dd></div>
         </dl>
       </section>
+      <SubTabs
+        items={TABS.map((t) => ({ href: t.key === "team" ? "/fantasy" : `/fantasy?tab=${t.key}`, label: t.label, Icon: t.Icon }))}
+        current={tab === "team" ? "/fantasy" : `/fantasy?tab=${tab}`}
+        label="Fantasy views"
+        keepScroll
+      />
       <Notices error={error} saved={saved} />
       {live && <LiveRefresh seconds={30} />}
 
-      {open ? (
-        <>
-          <p className="deadline">
-            <Clock aria-hidden="true" />
-            <span>Gameweek {open.number} deadline</span>
-            <strong>{formatKickoff(teamsLockAt(open.kickoffAt))}</strong>
-            {countdown && <span className="status soon">in {countdown}</span>}
-            <span>{open.playersPerSide}-a-side: start {Math.min(open.playersPerSide, lineup.length)}. Lineups, transfers and chips close then.</span>
-          </p>
+      {open && tab !== "points" && (
+        <p className="deadline">
+          <Clock aria-hidden="true" />
+          <span>Gameweek {open.number} deadline</span>
+          <strong>{formatKickoff(teamsLockAt(open.kickoffAt))}</strong>
+          {countdown && <span className="status soon">in {countdown}</span>}
+          {tab === "team" && <span>{open.playersPerSide}-a-side: start {Math.min(open.playersPerSide, lineup.length)}.</span>}
+        </p>
+      )}
 
+      {tab === "team" && (open ? (
+        <>
           {missing > 0 && (
+            <p className="notice"><UserPlus aria-hidden="true" />Your squad has {missing} empty place{missing === 1 ? "" : "s"}. <Link href="/fantasy?tab=transfers">Fill {missing === 1 ? "it" : "them"}</Link>, free.</p>
+          )}
+          <LineupEditor
+            action={setLineupAction}
+            gameweekId={open.id}
+            starters={starters.map((x) => x.player)}
+            bench={bench.map((x) => x.player)}
+            captainId={captainId}
+            captainTimes={captainTimes}
+            benchBoost={chips.active === "BENCH_BOOST"}
+            freeHit={freeHit}
+          />
+          <ChipsCard gameweekId={open.id} chips={chips} />
+        </>
+      ) : (
+        <div className="empty"><p>No upcoming gameweek is open for changes. <Link href="/fantasy?tab=points">See your points</Link>.</p></div>
+      ))}
+
+      {tab === "transfers" && (
+        <div className="stack">
+          {!open && <div className="empty"><p>Transfers open with the next gameweek.</p></div>}
+          {open && missing > 0 && (
             <form action={addPlayerAction} className="card">
               <h2><UserPlus aria-hidden="true" />Fill your squad</h2>
               <p className="muted">
-                Squads now have {SQUAD.SIZE} players. Add {missing} more; this doesn&rsquo;t use your transfer.
+                Squads have {SQUAD.SIZE} players. Add {missing} more; this doesn&rsquo;t use your transfer.
               </p>
               <input type="hidden" name="seasonId" value={season.id} />
               <label>Add
@@ -155,73 +194,65 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
               <button type="submit"><Plus aria-hidden="true" />Add player</button>
             </form>
           )}
-
-          <div className="split">
-            <LineupEditor
-              action={setLineupAction}
+          {open && (freeHit ? (
+            <FreeHitSwap
               gameweekId={open.id}
-              starters={starters.map((x) => x.player)}
-              bench={bench.map((x) => x.player)}
-              captainId={captainId}
-              captainTimes={captainTimes}
-              benchBoost={chips.active === "BENCH_BOOST"}
-              freeHit={freeHit}
+              out={lineupPlayers.map((x) => x.player)}
+              candidates={market.filter((p) => !inLineup.has(p.id))}
             />
-
-            <div className="stack">
-              <ChipsCard gameweekId={open.id} chips={chips} />
-              {freeHit ? (
-                <FreeHitSwap
-                  gameweekId={open.id}
-                  out={lineupPlayers.map((x) => x.player)}
-                  candidates={market.filter((p) => !inLineup.has(p.id))}
-                />
+          ) : (
+            <form action={transferAction} className="card">
+              <h2><ArrowLeftRight aria-hidden="true" />Transfer</h2>
+              {transferUsed ? (
+                <p className="muted">You&rsquo;ve used this gameweek&rsquo;s transfer.</p>
               ) : (
-                <form action={transferAction} className="card">
-                  <h2><ArrowLeftRight aria-hidden="true" />Transfer</h2>
-                  {transferUsed ? (
-                    <p className="muted">You&rsquo;ve used this gameweek&rsquo;s transfer.</p>
-                  ) : (
-                    <>
-                      <input type="hidden" name="seasonId" value={season.id} />
-                      <label>Sell
-                        <select name="playerOutId" required>
-                          {squad.players.map((p) => <option key={p.id} value={p.id}>{p.displayName} ({money(p.price)})</option>)}
-                        </select>
-                      </label>
-                      <label>Buy
-                        <select name="playerInId" required>
-                          {market.filter((m) => !squad.players.some((p) => p.id === m.id)).map((p) => (
-                            <option key={p.id} value={p.id}>{p.displayName} ({money(p.price)})</option>
-                          ))}
-                        </select>
-                      </label>
-                      <button type="submit" className="ghost"><ArrowLeftRight aria-hidden="true" />Make transfer</button>
-                    </>
-                  )}
-                </form>
+                <>
+                  <p className="muted">One a gameweek, at today&rsquo;s prices. You have {money(squad.bank)} in the bank.</p>
+                  <input type="hidden" name="seasonId" value={season.id} />
+                  <label>Sell
+                    <select name="playerOutId" required>
+                      {squad.players.map((p) => <option key={p.id} value={p.id}>{p.displayName} ({money(p.price)})</option>)}
+                    </select>
+                  </label>
+                  <label>Buy
+                    <select name="playerInId" required>
+                      {market.filter((m) => !squad.players.some((p) => p.id === m.id)).map((p) => (
+                        <option key={p.id} value={p.id}>{p.displayName} ({money(p.price)})</option>
+                      ))}
+                    </select>
+                  </label>
+                  <button type="submit" className="ghost"><ArrowLeftRight aria-hidden="true" />Make transfer</button>
+                </>
               )}
-              {latest && <LatestPoints latest={latest} standing={standing} />}
-              <PriceMovesCard moves={moves} />
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="empty"><p>No upcoming gameweek is open for changes.</p></div>
-          {latest && <LatestPoints latest={latest} standing={standing} />}
+            </form>
+          ))}
           <PriceMovesCard moves={moves} />
-        </>
+        </div>
+      )}
+
+      {tab === "points" && (
+        <div className="stack">
+          {latest ? <LatestPoints latest={latest} standing={standing} /> : <div className="empty"><p>Points appear once a gameweek is locked.</p></div>}
+          <DuelsCard duels={myDuels} />
+          <LeaguesCard leagues={myLeagues} />
+          <div className="row-links">
+            <Link href="/fantasy/leaderboard" className="button ghost"><ListOrdered aria-hidden="true" />Fantasy leaderboard</Link>
+            <Link href={`/fantasy/squads/${squad.id}`} className="button ghost"><History aria-hidden="true" />Past lineups</Link>
+          </div>
+        </div>
       )}
     </main>
   );
 }
 
-/** The three chips: played on this gameweek (cancel), used earlier, or ready to play. */
+/** The three chips, folded away unless one is on: played on this gameweek (cancel), used earlier, or ready to play. */
 function ChipsCard({ gameweekId, chips }: { gameweekId: string; chips: ChipState }) {
   return (
-    <section className="card" aria-labelledby="chips-head">
-      <h2 id="chips-head"><Sparkles aria-hidden="true" />Chips</h2>
+    <details className="card chips-panel" open={chips.active !== null}>
+      <summary>
+        <h2><Sparkles aria-hidden="true" />Chips</h2>
+        <span className="meta">{chips.active ? `${CHIP_INFO[chips.active].name} is on` : `${CHIPS.length - chips.used.length} ready to play`}</span>
+      </summary>
       <p className="muted">Each chip once a season, one per gameweek. You can cancel until the deadline.</p>
       <ul className="chip-list">
         {CHIPS.map((chip) => {
@@ -255,7 +286,7 @@ function ChipsCard({ gameweekId, chips }: { gameweekId: string; chips: ChipState
           );
         })}
       </ul>
-    </section>
+    </details>
   );
 }
 

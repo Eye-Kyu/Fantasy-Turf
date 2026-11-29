@@ -1,13 +1,15 @@
-import { Megaphone, Star, Trophy } from "lucide-react";
+import { Goal, Megaphone, Star, Trophy } from "lucide-react";
 import { recapHighlights, type GameweekRecap, gameweekRecapText, whatsappShareUrl } from "@/lib/share";
 import { formatKickoff } from "@/lib/time";
-import type { VoteView } from "@/server/social";
+import type { GoalVoteView, VoteView } from "@/server/social";
+import { shirtName } from "@/lib/names";
 import { Notices } from "../../components";
-import { voteAction } from "../actions";
+import { goalVoteAction, voteAction } from "../actions";
+import { FacePicker } from "../../instant";
 import { CopyButton } from "./teams/copy-button";
 
 /** Notice codes from the vote form, shown in the vote card (the #vote anchor scrolls past the top). */
-export const VOTE_NOTICES = new Set(["vote", "vote-closed", "vote-self", "vote-not-played"]);
+export const VOTE_NOTICES = new Set(["vote", "vote-closed", "vote-self", "vote-not-played", "vote-own-goal", "vote-not-a-goal"]);
 
 /**
  * The player of the week vote: pick anyone who played except yourself, until the window
@@ -49,16 +51,13 @@ export function PlayerOfWeekVote({
             Who was the best on the pitch? Voting closes {formatKickoff(vote.closesAt)}; the winner is revealed then.
             {vote.totalVotes > 0 && ` ${vote.totalVotes} vote${vote.totalVotes === 1 ? "" : "s"} so far.`}
           </p>
-          <form action={voteAction} className="row-actions">
-            <input type="hidden" name="gameweekId" value={gameweekId} />
-            <label>Your pick
-              <select name="playerId" defaultValue={vote.myVote ?? ""} required>
-                <option value="" disabled>Choose a player</option>
-                {choices.map((c) => <option key={c.playerId} value={c.playerId}>{c.displayName}</option>)}
-              </select>
-            </label>
-            <button type="submit" className="small">{vote.myVote ? "Change vote" : "Vote"}</button>
-          </form>
+          <FacePicker
+            label="Your pick for player of the week"
+            people={choices.map((c) => ({ id: c.playerId, playerId: c.playerId, name: c.displayName }))}
+            mine={vote.myVote}
+            action={voteAction}
+            fields={{ gameweekId }}
+          />
         </>
       )}
     </section>
@@ -90,6 +89,50 @@ export function GameweekRecapCard({ gameweekId, recap, url }: { gameweekId: stri
         <a href={whatsappShareUrl(text)} target="_blank" rel="noopener noreferrer" className="button ghost">Share on WhatsApp</a>
         <a href={`/api/gameweeks/${gameweekId}/card`} target="_blank" rel="noopener noreferrer" className="button ghost">Recap card (image)</a>
       </div>
+    </section>
+  );
+}
+
+/** "Kariuki, match 1, from Gaucho": a goal as the vote names it. */
+const goalDetail = (g: GoalVoteView["goals"][number]) => `Match ${g.matchNumber}${g.assister ? `, from ${shirtName(g.assister.name)}` : ""}`;
+
+/**
+ * Goal of the week: tap the best goal of the gameweek (not your own), in the same window as
+ * player of the week; the winner is revealed when it closes.
+ */
+export function GoalOfWeekVote({ gameweekId, vote, ownUserId }: { gameweekId: string; vote: GoalVoteView; ownUserId: string }) {
+  if (vote.phase === "before" || (vote.goals.length === 0 && vote.phase === "open")) return null;
+  const choices = vote.goals.filter((g) => g.scorer.userId !== ownUserId);
+  return (
+    <section className="card" id="goal-vote" aria-labelledby="goal-vote-heading">
+      <h2 id="goal-vote-heading"><Goal aria-hidden="true" />Goal of the week</h2>
+      {vote.phase === "closed" ? (
+        vote.winners ? (
+          <p className="vote-winner">
+            <span className="vote-crown" aria-hidden="true"><Trophy /></span>
+            <strong>{vote.winners.goals.map((g) => `${g.scorer.name} (${goalDetail(g)})`).join(" & ")}</strong>
+            <span className="muted">{vote.winners.votes} of {vote.totalVotes} votes</span>
+          </p>
+        ) : (
+          <p className="muted">No goal got a vote this week.</p>
+        )
+      ) : (
+        <>
+          <p className="muted">Which goal was the best? Voting closes {formatKickoff(vote.closesAt)}.</p>
+          {choices.length === 0 ? (
+            <p className="muted">The only goals so far are yours. Modest of you.</p>
+          ) : (
+            <FacePicker
+              label="Your pick for goal of the week"
+              people={choices.map((g) => ({ id: g.eventId, playerId: g.scorer.playerId, name: shirtName(g.scorer.name), detail: goalDetail(g) }))}
+              mine={vote.myVote}
+              action={goalVoteAction}
+              fields={{ gameweekId }}
+              name="eventId"
+            />
+          )}
+        </>
+      )}
     </section>
   );
 }

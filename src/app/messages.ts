@@ -61,6 +61,22 @@ const ERRORS = {
   "vote-closed": "Voting opens at kick-off and closes 48 hours later.",
   "vote-self": "You can't vote for yourself.",
   "vote-not-played": "You can only vote for someone who played this gameweek.",
+  "prediction-closed": "Predictions closed at kick-off.",
+  "vote-own-goal": "You can't vote for your own goal.",
+  "vote-not-a-goal": "That goal isn't from this gameweek, or it was taken off.",
+  "props-closed": "Props open at kick-off and close 48 hours later.",
+  "props-not-played": "Only players in this match can give props.",
+  "props-not-teammate": "Props go to a teammate on your side.",
+  "duel-closed": "Duels are for the open gameweek, before its deadline.",
+  "duel-invalid": "Pick another manager's squad (and have one of your own).",
+  "duel-exists": "You two already have a duel this gameweek.",
+  "duel-not-yours": "That duel isn't waiting for your answer.",
+  "league-not-found": "No league has that code. Check it and try again.",
+  "league-limit": "You're in as many leagues as you can be. Leave one first.",
+  "league-not-member": "That league is private. Join it with its code to see the table.",
+  "photo-closed": "Photos open when the teams lock, 3 hours before kick-off.",
+  "photo-limit": "That's as many photos as you can add this gameweek. Remove one to add another.",
+  "photo-not-yours": "Only whoever added a photo, or an organizer, can take it down.",
 } as const;
 
 const NOTICES = {
@@ -103,6 +119,16 @@ const NOTICES = {
   comment: "Comment posted.",
   "comment-removed": "Comment removed.",
   vote: "Vote saved.",
+  "push-settings": "Notification settings saved.",
+  prediction: "Prediction saved.",
+  props: "Props given.",
+  "duel-sent": "Challenge sent.",
+  "duel-answered": "Duel answered.",
+  "league-created": "League created. Share its code with your friends.",
+  "league-joined": "You're in the league.",
+  "league-left": "You left the league.",
+  photo: "Photo added.",
+  "photo-removed": "Photo removed.",
 } as const;
 
 /** The error text for a URL code, or null if the code is unknown. */

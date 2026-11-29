@@ -43,3 +43,34 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// Phone notifications: show what the server pushed, and open its page when tapped.
+self.addEventListener("push", (event) => {
+  let message = { title: "Turf Gong", body: "", href: "/", tag: "turf-gong" };
+  try {
+    message = { ...message, ...event.data.json() };
+  } catch {
+    if (event.data) message.body = event.data.text();
+  }
+  event.waitUntil(
+    self.registration.showNotification(message.title, {
+      body: message.body,
+      tag: message.tag,
+      icon: "/icon.svg",
+      badge: "/icon.svg",
+      data: { href: message.href },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const href = new URL(event.notification.data?.href ?? "/", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
+      if (open) return open.navigate(href).then((w) => (w ?? open).focus());
+      return self.clients.openWindow(href);
+    }),
+  );
+});

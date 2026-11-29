@@ -82,7 +82,7 @@ export default async function TeamsPage({
           {locked ? "Teams are locked." : `Teams lock ${formatKickoff(teamsLockAt(gameweek.kickoffAt))}.`}
         </p>
       </header>
-      <GameweekNav gameweekId={id} current="/teams" />
+      <GameweekNav gameweekId={id} current="/teams" organizer={can(user.role, "confirmAttendance")} />
       <Notices error={error} saved={saved} />
 
       {canEdit && (

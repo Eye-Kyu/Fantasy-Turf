@@ -26,12 +26,20 @@ export type Chip = (typeof CHIPS)[number];
 
 /**
  * What a comment or reaction can be attached to: a match, one match event (a goal), a
- * transfer, a fine or a whole gameweek. The `social_target` enum is built from this list;
+ * transfer, a fine, a whole gameweek, a player's achievement or a game-day photo. The `social_target` enum is built from this list;
  * which row each points at is checked in src/server/social.ts.
  */
-export const SOCIAL_TARGETS = ["MATCH", "EVENT", "TRANSFER", "FINE", "GAMEWEEK"] as const;
+export const SOCIAL_TARGETS = ["MATCH", "EVENT", "TRANSFER", "FINE", "GAMEWEEK", "ACHIEVEMENT", "PHOTO"] as const;
 
 export type SocialTargetType = (typeof SOCIAL_TARGETS)[number];
+
+/**
+ * Props: after a match a player gives one teammate a tag for how they played. Social
+ * only. The `prop_tag` enum is built from this list; labels are in src/lib/social.ts.
+ */
+export const PROP_TAGS = ["WALL", "ENGINE", "MAGIC", "LEADER", "SNIPER", "VISION"] as const;
+
+export type PropTag = (typeof PROP_TAGS)[number];
 
 /** A thing people can react to and talk about. */
 export interface SocialTarget {

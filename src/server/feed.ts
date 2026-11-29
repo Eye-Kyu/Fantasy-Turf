@@ -7,8 +7,9 @@ import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "drizzle-
 import { alias } from "drizzle-orm/pg-core";
 import type { DbExecutor } from "@/db/client";
 import {
-  bets, fantasySquads, fines, gameDayTeams, gameweeks, matchEvents, matches, playerOfWeekVotes, players, transfers, violationTypes,
+  achievements, bets, fantasySquads, fines, gameDayTeams, gameweeks, goalOfWeekVotes, matchEvents, matches, playerOfWeekVotes, players, transfers, violationTypes,
 } from "@/db/schema";
+import type { AchievementKind } from "@/lib/achievements";
 import { FEED, SOCIAL } from "@/lib/constants";
 import type { SocialTarget } from "@/lib/domain";
 import { type FeedItem, mergeFeed } from "@/lib/feed";
@@ -16,6 +17,10 @@ import { voteClosesAt, voteWinners } from "@/lib/social";
 import type { Actor } from "./actor";
 import { getCurrentSeason } from "./fantasy";
 import { getPriceMoves } from "./form";
+import { listGameweekGoals } from "./social";
+import { settledDuels } from "./duels";
+import { listPhotos } from "./photos";
+import { exactPredictors } from "./predictions";
 import { getTalkSummaries, type ReactionSummary, targetKey } from "./talk";
 
 /** Which items a source loads: those strictly before `before`, newest `limit`, or just the one with `id`. */
@@ -73,10 +78,12 @@ async function results(db: DbExecutor, q: SourceQuery): Promise<FeedItem[]> {
     .where(and(inArray(matchEvents.matchId, ids), eq(matchEvents.type, "GOAL"), isNull(matchEvents.voidedAt)))
     .groupBy(matchEvents.gameDayTeamId);
   const goalsFor = new Map(scored.map((s) => [s.teamId, s.goals]));
+  const called = await exactPredictors(db, ids);
   return rows.map((r) => ({
     kind: "result", at: r.at!, target: { type: "MATCH", id: r.id }, gameweekNumber: r.gameweekNumber, matchId: r.id, matchNumber: r.number,
     teams: teams.filter((t) => t.matchId === r.id).map((t) => ({ name: t.name, goals: goalsFor.get(t.id) ?? 0 })),
     motm: r.motmId && r.motmName ? { playerId: r.motmId, name: r.motmName } : null,
+    calledIt: (called.get(r.id) ?? []).map((p) => ({ playerId: p.playerId, name: p.name })),
   }));
 }
 
@@ -144,6 +151,35 @@ async function playerOfWeekItems(db: DbExecutor, q: SourceQuery, now: Date): Pro
   return items;
 }
 
+/** Goal of the week results, once each vote has closed; the item's talk is the winning goal's. */
+async function goalOfWeekItems(db: DbExecutor, q: SourceQuery, now: Date): Promise<FeedItem[]> {
+  const closes = sql`${gameweeks.kickoffAt} + make_interval(hours => ${SOCIAL.VOTE_WINDOW_HOURS})`;
+  const weeks = await db
+    .select({ id: gameweeks.id, number: gameweeks.number, kickoffAt: gameweeks.kickoffAt })
+    .from(gameweeks)
+    .where(and(sql`${closes} <= ${now}`, q.before ? sql`${closes} < ${q.before}` : undefined))
+    .orderBy(desc(gameweeks.kickoffAt))
+    .limit(q.limit);
+  const items: FeedItem[] = [];
+  for (const week of weeks) {
+    const votes = await db.select({ eventId: goalOfWeekVotes.eventId }).from(goalOfWeekVotes).where(eq(goalOfWeekVotes.gameweekId, week.id));
+    const result = voteWinners(votes.map((v) => ({ playerId: v.eventId })));
+    if (!result) continue;
+    const goals = (await listGameweekGoals(db, week.id)).filter((g) => result.playerIds.includes(g.eventId));
+    if (goals.length === 0) continue;
+    const matchIds = await db.select({ eventId: matchEvents.id, matchId: matchEvents.matchId }).from(matchEvents).where(inArray(matchEvents.id, goals.map((g) => g.eventId)));
+    const matchOf = new Map(matchIds.map((m) => [m.eventId, m.matchId]));
+    items.push({
+      kind: "gotw", at: voteClosesAt(week.kickoffAt), target: { type: "EVENT", id: goals[0]!.eventId }, gameweekNumber: week.number, gameweekId: week.id, votes: result.votes,
+      goals: goals.map((g) => ({
+        matchId: matchOf.get(g.eventId)!, matchNumber: g.matchNumber,
+        scorer: { playerId: g.scorer.playerId, name: g.scorer.name }, assister: g.assister,
+      })),
+    });
+  }
+  return items;
+}
+
 /** The biggest price moves at the season's latest lock, as one item. */
 async function priceItems(db: DbExecutor, q: SourceQuery): Promise<FeedItem[]> {
   const season = await getCurrentSeason(db);
@@ -183,6 +219,38 @@ async function betItems(db: DbExecutor, q: SourceQuery): Promise<FeedItem[]> {
   return items;
 }
 
+/** Badges players earned. */
+async function achievementItems(db: DbExecutor, q: SourceQuery): Promise<FeedItem[]> {
+  const rows = await db
+    .select({ id: achievements.id, at: achievements.earnedAt, kind: achievements.kind, gameweekNumber: gameweeks.number, playerId: players.id, name: players.displayName })
+    .from(achievements)
+    .innerJoin(players, eq(players.id, achievements.playerId))
+    .innerJoin(gameweeks, eq(gameweeks.id, achievements.gameweekId))
+    .where(and(q.before ? lt(achievements.earnedAt, q.before) : undefined, q.id ? eq(achievements.id, q.id) : undefined))
+    .orderBy(desc(achievements.earnedAt))
+    .limit(q.limit);
+  return rows.map((r) => ({
+    kind: "achievement", at: r.at, target: { type: "ACHIEVEMENT", id: r.id }, gameweekNumber: r.gameweekNumber,
+    player: { playerId: r.playerId, name: r.name }, achievement: r.kind as AchievementKind,
+  }));
+}
+
+/** Game-day photos, one item each. */
+async function photoItems(db: DbExecutor, q: SourceQuery): Promise<FeedItem[]> {
+  const photos = await listPhotos(db, { before: q.before, id: q.id, limit: q.limit });
+  return photos.map((p) => ({
+    kind: "photo", at: p.createdAt, target: { type: "PHOTO", id: p.id }, gameweekNumber: p.gameweekNumber,
+    uploader: { playerId: p.uploader.playerId ?? "", name: p.uploader.name }, uploaderUserId: p.uploader.userId,
+    caption: p.caption, tagged: p.tagged, width: p.width, height: p.height,
+  }));
+}
+
+/** Duels decided when their gameweek locked. */
+async function duelItems(db: DbExecutor, q: SourceQuery): Promise<FeedItem[]> {
+  const rows = await settledDuels(db, { before: q.before, limit: q.limit });
+  return rows.map((d) => ({ kind: "duel", id: d.id, at: d.at, target: null, gameweekNumber: d.gameweekNumber, challenger: d.challenger, opponent: d.opponent }));
+}
+
 /** A feed item with what people made of it. */
 export type FeedEntry = FeedItem & { talk: { reactions: ReactionSummary; comments: number } | null };
 
@@ -202,7 +270,7 @@ export async function getFeed(db: DbExecutor, viewer: Actor, options: { before?:
   // One source after the other: inside a transaction they share a single connection.
   const sources = [
     await goals(db, q), await results(db, q), await fineItems(db, q), await transferItems(db, q),
-    await playerOfWeekItems(db, q, now), await priceItems(db, q), await betItems(db, q),
+    await playerOfWeekItems(db, q, now), await goalOfWeekItems(db, q, now), await priceItems(db, q), await betItems(db, q), await achievementItems(db, q), await duelItems(db, q), await photoItems(db, q),
   ];
   const page = mergeFeed(sources, FEED.PAGE_SIZE);
   return { items: await withTalk(db, page.items, viewer), nextBefore: page.nextBefore };
@@ -210,12 +278,12 @@ export async function getFeed(db: DbExecutor, viewer: Actor, options: { before?:
 
 /**
  * The feed item behind a social target that has its own page (`/talk/...`): a goal, a
- * transfer or a fine. Null if there is no such item (or the goal was voided).
+ * transfer, a fine, a badge or a photo. Null if there is no such item (or the goal was voided).
  */
 export async function getFeedItem(db: DbExecutor, target: SocialTarget, viewer: Actor): Promise<FeedEntry | null> {
   const q = { limit: 1, id: target.id };
   const loaders: Partial<Record<SocialTarget["type"], () => Promise<FeedItem[]>>> = {
-    EVENT: () => goals(db, q), TRANSFER: () => transferItems(db, q), FINE: () => fineItems(db, q),
+    EVENT: () => goals(db, q), TRANSFER: () => transferItems(db, q), FINE: () => fineItems(db, q), ACHIEVEMENT: () => achievementItems(db, q), PHOTO: () => photoItems(db, q),
   };
   const items = (await loaders[target.type]?.()) ?? [];
   return items[0] ? (await withTalk(db, items, viewer))[0]! : null;

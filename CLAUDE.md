@@ -240,6 +240,17 @@ a "teams are set" message on the teams page, a result summary and a PNG result c
 each match page (`src/lib/share.ts`). Automatic RSVP polls are not built; organizers get an RSVP nudge message to paste instead. In-app
 notifications (the masthead bell, `/notifications`) cover fines, appeals, comments on your matches, a gameweek going final and settled bets.
 
+**Phone notifications** (decided: Web Push, free, no WhatsApp API): every notification is also
+pushed to the person's subscribed devices once (`notifications.pushedAt`), unless they muted its
+group (reminders, talk, results, fines; `PUSH_GROUPS` in `src/lib/notification-kinds.ts`). VAPID and
+the aes128gcm encryption are done with Node's crypto in `src/lib/push.ts` (no dependency; tested
+against RFC 8291's example). Delivery runs after every form action (`after()`), from
+`/api/cron/push` (call every 10-15 minutes with `Bearer $CRON_SECRET`) and at most every 5 minutes
+from home page views (`src/server/push-runner.ts`). Scheduled reminders (`queueReminders` in
+`src/server/push.ts`, each once per person via `notifications.dedupeKey`): RSVP nudge 6 hours before
+the lock, fantasy deadline 2 hours before it, "teams are out" at the lock, "kick-off in an hour".
+Keys come from `npm run push:keys`; without them push is off. iPhones need the app installed.
+
 ## Social features
 
 Social only: none of these change points, ratings or bets (`src/server/social.ts`, rules in
@@ -255,6 +266,37 @@ Social only: none of these change points, ratings or bets (`src/server/social.ts
 - **Player of the week**: anyone signed in votes for one player who played that gameweek
   (not themselves), from kick-off until 48 hours later, and may change their vote while it is
   open. The running count is hidden until it closes; ties are shared.
+- **Score predictions** (`src/server/predictions.ts`, rules in `src/lib/predictions.ts`): anyone predicts
+  each match's score on the gameweek page until kick-off (changeable; hidden from others until then).
+  Exact score +3, right result +1 (`PREDICTION`), counted once the match is reconciled, in a season
+  table at `/predictions` (a Table tab). Players may predict their own matches: it is only for fun.
+  Results in the feed name who called the exact score.
+- **Goal of the week** (`castGoalVote` in `src/server/social.ts`): like player of the week (same window,
+  count hidden until it closes, ties shared), but for one of the gameweek's goals, never your own.
+  The winner shows on the gameweek page and as a feed item.
+- **Props** (`src/server/props.ts`): from kick-off until the vote closes, a player on a team in a match
+  gives one teammate on the same side a tag (`PROP_TAGS`: The Wall, Engine, Magic feet, Leader,
+  Sniper, Vision), changeable; the teammate is notified when it changes. Badges collect on the
+  profile and player card.
+- **Achievements** (rules in `src/lib/achievements.ts`, awarding in `src/server/achievements.ts`): badges
+  stored once per player, kind and key: first goal, hat-trick (per match), 10 goals and 10 assists in a
+  season, 5 gameweeks in a row, 10 appearances, man of the match, perfect prediction week (awarded inside
+  `lockGameweek`, re-awarded for that gameweek after a post-lock correction), and player of the week
+  (when its vote closes, from the scheduled push work). New badges notify the player and appear in the
+  feed (social target `ACHIEVEMENT`), on the profile and the player card.
+- **Duels** (`src/server/duels.ts`): challenge another manager from the head-to-head page for the open
+  gameweek; they accept or decline before its lineup deadline; one duel per pair per gameweek. The higher
+  fantasy score wins (computed, not stored), shown on the fantasy Points tab and in the feed once locked.
+- **Mini-leagues** (`src/server/leagues.ts`): private fantasy tables. Create one, share its 6-character
+  code or `/fantasy/leagues/join/[code]` link (WhatsApp button); the table is the season standings cut to
+  members, visible only to them. Up to 20 leagues each; an owner leaving hands it to the longest member,
+  the last one out closes it.
+- **Game-day photos** (`src/server/photos.ts`, UI in `src/app/photos/`): from the team lock, anyone adds
+  photos to a gameweek's wall (up to 10 each per gameweek), tagging who is in them (tagged players are
+  notified). The phone shrinks a photo before sending; the server re-encodes it with `sharp` (upright,
+  long side 1600px, WebP, metadata gone) plus a 480px square thumbnail, both stored in the database and
+  served at `/api/photos/[id]`. Each photo is a feed item and social target (`PHOTO`); its uploader or
+  an organizer removes it (softly).
 - **Gameweek in review** on the gameweek page once it has kicked off (`src/server/recap.ts`):
   results, player of the week, top scorer, top assists, most points, best fantasy squad (once
   locked) and fines, as a WhatsApp message (`gameweekRecapText` in `src/lib/share.ts`) and a
@@ -320,7 +362,15 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `player_of_week_votes` | One player of the week vote per user per gameweek |
 | `attendance_audit_logs` | Organizer changes to someone else's RSVP or attendance: who, when, before and after |
 | `fine_appeals` | One appeal per fine: reason, status (open, upheld, rejected), who decided and their reply |
-| `notifications` | In-app notifications (kind, text, link, read time) shown under the masthead bell |
+| `match_predictions` | One score prediction per person per match (side 1 and side 2 goals), until kick-off |
+| `goal_of_week_votes` | One goal of the week vote per user per gameweek (a goal event) |
+| `props` | One props tag per giver per match, to a teammate on their side |
+| `achievements` | Badges earned: player, kind, key (career, season, match or gameweek), the gameweek that earned it |
+| `duels` | Fantasy duels: gameweek, challenger and opponent squads, status (pending, accepted, declined) |
+| `mini_leagues`, `mini_league_members` | Private fantasy tables per season (name, join code, owner) and who is in them |
+| `gameweek_photos`, `photo_tags` | Game-day photos (WebP full size and thumbnail in bytea, caption, soft removal) and who is in each |
+| `notifications` | In-app notifications (kind, text, link, read time) shown under the masthead bell; `pushed_at` once handed to push, `dedupe_key` for scheduled reminders |
+| `push_subscriptions`, `push_mutes` | Devices that turned on phone notifications (endpoint and keys), and the notification groups a person muted |
 
 ## Tech stack (local-first)
 
@@ -423,3 +473,8 @@ in `.env` at it. Never edit an applied migration; change the schema and run
     live refresh on match and fantasy pages; pending presses, toasts, micro-animations, offline banner, install button.
     Drag-and-drop sorting, mini-leagues, Swahili copy and the server-side launch items (HTTPS, rate limits, backups) were left out.
 15. Home feed (done): the phased game-day card and the touchline feed on `/`, with `/talk/[type]/[id]` threads
+16. Engagement and simpler UX (done): instant taps (`src/app/instant.tsx`: forms send `_stay` and refresh in place),
+    comment threads and player cards as sheets (`src/app/@sheet`), whole feed cards tappable, organizer tools moved
+    to Run game day (`/gameweeks/[id]/run`) and match review (`/matches/[id]/review`), fantasy Team / Transfers /
+    Points tabs, phone push with reminders, score predictions, goal of the week, props, achievements, duels,
+    mini-leagues and game-day photos (each described under Social features and Notifications).

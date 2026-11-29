@@ -13,6 +13,9 @@ import {
   ViolationExistsError,
 } from "@/server/errors";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { runPushWork } from "@/server/push-runner";
+import { STAY_FIELD, wantsStay } from "@/lib/forms";
 
 /** The URL error code for an error a service throws on purpose, or null for anything else. */
 function errorCode(error: unknown): string | null {
@@ -35,6 +38,7 @@ function errorCode(error: unknown): string | null {
 function formToObject(formData: FormData): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of formData) {
+    if (key === STAY_FIELD) continue;
     const existing = result[key];
     if (existing === undefined) result[key] = value;
     else result[key] = Array.isArray(existing) ? [...existing, value] : [existing, value];
@@ -61,14 +65,19 @@ export async function runFormAction<T>(
   // A page may end in "#section" to come back to that spot; the notice goes before it.
   const [page, section] = options.page(parsed.data).split("#");
   const anchor = section ? `#${section}` : "";
+  // The page may already carry a query (`?tab=`); the code joins it.
+  const join = page!.includes("?") ? "&" : "?";
 
   try {
     await options.change(toActor(user), parsed.data);
   } catch (error) {
     const code = errorCode(error);
-    if (code) redirect(`${page}?error=${code}${anchor}`);
+    if (code) redirect(`${page}${join}error=${code}${anchor}`);
     throw error;
   }
-  revalidatePath(page!);
-  redirect(`${page}?saved=${options.notice}${anchor}`);
+  // Whatever the change notified people about goes to their phones once the response is sent.
+  after(() => runPushWork().catch((error) => console.error("Push delivery failed", error)));
+  revalidatePath(page!.split("?")[0]!);
+  if (wantsStay(formData)) return;
+  redirect(`${page}${join}saved=${options.notice}${anchor}`);
 }

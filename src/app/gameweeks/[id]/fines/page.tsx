@@ -43,7 +43,7 @@ export default async function GameweekFinesPage({
         <h1>Fines</h1>
         <p>{formatKickoff(gameweek.kickoffAt)}</p>
       </header>
-      <GameweekNav gameweekId={id} current="/fines" />
+      <GameweekNav gameweekId={id} current="/fines" organizer={can(user.role, "confirmAttendance")} />
       <Notices error={error} saved={saved} />
 
       <div className={canIssue ? "split" : "stack"}>

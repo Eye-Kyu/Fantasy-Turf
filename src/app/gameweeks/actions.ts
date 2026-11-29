@@ -3,12 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
-import { attendanceSchema, gameweekActionSchema, rsvpSchema, voteSchema } from "@/lib/schemas";
+import { attendanceSchema, gameweekActionSchema, goalVoteSchema, predictionSchema, rsvpSchema, voteSchema } from "@/lib/schemas";
+import { savePrediction } from "@/server/predictions";
 import { confirmAttendance, setRsvp } from "@/server/calendar";
 import { requireUser, toActor } from "@/server/current-user";
 import { ForbiddenError, NotFoundError, RsvpClosedError } from "@/server/errors";
-import { castVote } from "@/server/social";
+import { castGoalVote, castVote } from "@/server/social";
 import { markGoingAsAttended } from "@/server/gameday";
+import { wantsStay } from "@/lib/forms";
 import { runFormAction } from "../action-helper";
 
 /** Sends the user back to the gameweek page with a notice or error code. */
@@ -35,6 +37,12 @@ export async function rsvpAction(formData: FormData): Promise<void> {
     if (error instanceof NotFoundError) redirect("/gameweeks?error=invalid");
     throw error;
   }
+  // An instant button already shows the answer: refresh in place.
+  if (wantsStay(formData)) {
+    revalidatePath("/");
+    revalidatePath(`/gameweeks/${gameweekId}`);
+    return;
+  }
   // Answered from the home screen's next-match card: stay on the home screen.
   if (formData.get("from") === "home") {
     revalidatePath("/");
@@ -56,13 +64,16 @@ export async function attendanceAction(formData: FormData): Promise<void> {
     if (error instanceof NotFoundError) redirect("/gameweeks?error=invalid");
     throw error;
   }
-  backTo(parsed.data.gameweekId, "saved=attendance");
+  revalidatePath(`/gameweeks/${parsed.data.gameweekId}`);
+  revalidatePath(`/gameweeks/${parsed.data.gameweekId}/run`);
+  if (wantsStay(formData)) return;
+  redirect(`/gameweeks/${parsed.data.gameweekId}/run?saved=attendance#players`);
 }
 
 /** Marks everyone who said Going as here. Organizers only. */
 export async function markAllHereAction(formData: FormData): Promise<void> {
   await runFormAction(formData, {
-    schema: gameweekActionSchema, page: (i) => `/gameweeks/${i.gameweekId}`, notice: "all-here",
+    schema: gameweekActionSchema, page: (i) => `/gameweeks/${i.gameweekId}/run#players`, notice: "all-here",
     change: (actor, i) => markGoingAsAttended(getDb(), actor, i.gameweekId),
   });
 }
@@ -72,5 +83,21 @@ export async function voteAction(formData: FormData): Promise<void> {
   await runFormAction(formData, {
     schema: voteSchema, page: (i) => `/gameweeks/${i.gameweekId}#vote`, notice: "vote",
     change: (actor, i) => castVote(getDb(), actor, i),
+  });
+}
+
+/** Saves the signed-in user's score prediction for a match (until kick-off). */
+export async function predictAction(formData: FormData): Promise<void> {
+  await runFormAction(formData, {
+    schema: predictionSchema, page: (i) => i.back, notice: "prediction",
+    change: (actor, i) => savePrediction(getDb(), actor, i),
+  });
+}
+
+/** Casts or changes the signed-in user's goal of the week vote. */
+export async function goalVoteAction(formData: FormData): Promise<void> {
+  await runFormAction(formData, {
+    schema: goalVoteSchema, page: (i) => `/gameweeks/${i.gameweekId}#goal-vote`, notice: "vote",
+    change: (actor, i) => castGoalVote(getDb(), actor, i),
   });
 }

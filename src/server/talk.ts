@@ -5,7 +5,7 @@
  */
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
-import { fantasySquads, fines, gameDayTeamPlayers, gameweeks, matchEvents, matches, players, socialComments, socialReactions, transfers } from "@/db/schema";
+import { achievements, fantasySquads, fines, gameDayTeamPlayers, gameweeks, matchEvents, matches, players, socialComments, socialReactions, transfers } from "@/db/schema";
 import { can } from "@/lib/auth/permissions";
 import type { Reaction, SocialTarget } from "@/lib/domain";
 import { shirtName } from "@/lib/names";
@@ -13,6 +13,7 @@ import { type CommentSegment, type Mentionable, mentionSegments, mentionedPlayer
 import type { Actor } from "./actor";
 import { NotFoundError, SocialError } from "./errors";
 import { notify } from "./notifications";
+import { photoAudience } from "./photos";
 
 const EVENT_NOUN = { GOAL: "goal", ASSIST: "assist", SAVE: "save", KEY_TACKLE: "tackle" } as const;
 
@@ -65,6 +66,20 @@ async function describeTarget(db: DbExecutor, target: SocialTarget): Promise<{ l
       const [gameweek] = await db.select({ number: gameweeks.number }).from(gameweeks).where(eq(gameweeks.id, target.id));
       if (!gameweek) throw new NotFoundError("Gameweek");
       return { label: `Gameweek ${gameweek.number}`, owners: [] };
+    }
+    case "ACHIEVEMENT": {
+      const [badge] = await db
+        .select({ userId: players.userId, name: players.displayName })
+        .from(achievements)
+        .innerJoin(players, eq(players.id, achievements.playerId))
+        .where(eq(achievements.id, target.id));
+      if (!badge) throw new NotFoundError("Achievement");
+      return { label: `${shirtName(badge.name)}'s badge`, owners: [badge.userId] };
+    }
+    case "PHOTO": {
+      const photo = await photoAudience(db, target.id);
+      if (!photo) throw new NotFoundError("Photo");
+      return { label: "a game-day photo", owners: photo.owners };
     }
   }
 }
