@@ -19,7 +19,8 @@ export interface ChecklistStep {
   detail: string;
   state: StepState;
   /** Where the step is done, relative to the gameweek page. */
-  path: "" | "/teams";
+  /** Where the step is done, under the gameweek (the run page, or the teams page). */
+  path: "/run#players" | "/run#matches" | "/teams";
 }
 
 /**
@@ -52,13 +53,13 @@ export async function getGameDayChecklist(db: DbExecutor, gameweekId: string, no
   const reconciled = matchRows.filter((m) => m.reconciledAt).length;
 
   const steps: Omit<ChecklistStep, "state">[] = [
-    { key: "rsvps", label: "RSVPs in", detail: `${going} going`, path: "" },
+    { key: "rsvps", label: "RSVPs in", detail: `${going} going`, path: "/run#players" },
     { key: "teams", label: "Teams sorted", detail: sorted.length === 0 ? "No matches yet" : waiting > 0 ? `${waiting} going, not on a team` : "Every match has its teams", path: "/teams" },
     { key: "lock", label: "Teams locked", detail: locked ? "Locked" : "Locks 3 hours before kick-off", path: "/teams" },
-    { key: "score", label: "Matches scored", detail: `${scoredMatches} of ${matchRows.length} have events`, path: "/teams" },
-    { key: "attendance", label: "Attendance confirmed", detail: `${attended} marked here`, path: "" },
-    { key: "reconcile", label: "Matches reconciled", detail: `${reconciled} of ${matchRows.length}`, path: "/teams" },
-    { key: "locked", label: "Gameweek locked", detail: gameweek.lockedAt ? "Points are final" : "Points still provisional", path: "/teams" },
+    { key: "score", label: "Matches scored", detail: `${scoredMatches} of ${matchRows.length} have events`, path: "/run#matches" },
+    { key: "attendance", label: "Attendance confirmed", detail: `${attended} marked here`, path: "/run#players" },
+    { key: "reconcile", label: "Matches reconciled", detail: `${reconciled} of ${matchRows.length}`, path: "/run#matches" },
+    { key: "locked", label: "Gameweek locked", detail: gameweek.lockedAt ? "Points are final" : "Points still provisional", path: "/run#matches" },
   ];
   const done: Record<ChecklistStep["key"], boolean> = {
     rsvps: locked || going > 0,

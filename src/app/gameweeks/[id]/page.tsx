@@ -1,26 +1,25 @@
-import { CircleCheck, ClipboardList, Hand, ListChecks, Megaphone, UserCheck, Users } from "lucide-react";
+import { CircleCheck, ClipboardCheck, Hand, Users } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { can } from "@/lib/auth/permissions";
 import { areRsvpsOpen, teamsLockAt } from "@/lib/gameweek";
-import { rsvpReminderText, whatsappShareUrl } from "@/lib/share";
 import { formatCountdown, formatKickoff } from "@/lib/time";
-import { getGameweek, getOwnRsvp, listAttendance, listAttendanceAudit } from "@/server/calendar";
-import { getGameDayChecklist } from "@/server/gameday";
+import { getGameweek, getOwnRsvp, listAttendance } from "@/server/calendar";
 import { requireUser, toActor } from "@/server/current-user";
 import { getGameweekRecap } from "@/server/recap";
 import { getVoteView } from "@/server/social";
-import { GameweekNav, Notices } from "../../components";
+import { playerCardHref } from "@/lib/links";
+import { getTalk, listMentionables } from "@/server/talk";
+import { Avatar, GameweekNav, Notices } from "../../components";
+import { Talk } from "../../social/talk";
 import { siteUrl } from "../../site-url";
-import { CopyButton } from "./teams/copy-button";
-import { attendanceAction, markAllHereAction, rsvpAction } from "../actions";
-import { AttendedToggle, RsvpButtons } from "../../instant";
+import { rsvpAction } from "../actions";
+import { RsvpButtons } from "../../instant";
 import { GameweekRecapCard, PlayerOfWeekVote, VOTE_NOTICES } from "./social";
 
 const RSVP_LABEL = { GOING: "Going", NOT_GOING: "Not going", NO_RESPONSE: "No response" } as const;
-const CHANGE_LABEL: Record<string, string> = { ...RSVP_LABEL, ATTENDED: "here", ABSENT: "not here" };
 
 export default async function GameweekPage({
   params,
@@ -48,15 +47,10 @@ export default async function GameweekPage({
   const kickedOff = now.getTime() >= gameweek.kickoffAt.getTime();
   const [vote, recap] = kickedOff ? [await getVoteView(db, id, toActor(user), now), await getGameweekRecap(db, id, now)] : [null, null];
   const pageUrl = kickedOff ? ((await siteUrl(`/gameweeks/${id}`)) ?? undefined) : undefined;
-  const [checklist, changes] = isOrganizer ? await Promise.all([getGameDayChecklist(db, id, now), listAttendanceAudit(db, id)]) : [[], []];
   const lockAt = teamsLockAt(gameweek.kickoffAt);
   const countdown = formatCountdown(lockAt, now);
-  const missing = attendance.filter((p) => p.rsvp === "NO_RESPONSE").map((p) => p.displayName);
-  const reminder = rsvpReminderText({
-    gameweekNumber: gameweek.number, closes: formatKickoff(lockAt), going, missing,
-    url: (await siteUrl(`/gameweeks/${id}`)) ?? undefined,
-  });
-  const goingNotHere = attendance.filter((p) => p.rsvp === "GOING" && !p.attended).length;
+  const talk = await getTalk(db, { type: "GAMEWEEK", id }, toActor(user));
+  const people = await listMentionables(db);
 
   return (
     <main>
@@ -67,40 +61,11 @@ export default async function GameweekPage({
           <div><dt>Kick-off</dt><dd className="lead">{formatKickoff(gameweek.kickoffAt)}</dd></div>
           <div><dt>Going</dt><dd>{going}</dd></div>
         </dl>
+        {isOrganizer && <Link href={`/gameweeks/${id}/run`} className="button band-action"><ClipboardCheck aria-hidden="true" />Run game day</Link>}
         <p>{open ? <>RSVPs close {formatKickoff(lockAt)}{countdown && <> <span className={`status ${now.getTime() > lockAt.getTime() - 24 * 3600_000 ? "soon" : "next"}`}>in {countdown}</span></>}</> : "RSVPs are closed."}</p>
       </section>
-      <GameweekNav gameweekId={id} current="" />
+      <GameweekNav gameweekId={id} current="" organizer={isOrganizer} />
       <Notices error={error && !VOTE_NOTICES.has(error) ? error : undefined} saved={saved && !VOTE_NOTICES.has(saved) ? saved : undefined} />
-
-      {isOrganizer && (
-        <section className="card" aria-labelledby="checklist-head">
-          <h2 id="checklist-head"><ListChecks aria-hidden="true" />Game day</h2>
-          <ol className="checklist">
-            {checklist.map((step) => (
-              <li key={step.key} className={`step-${step.state}`}>
-                <span className="step-mark" aria-hidden="true">{step.state === "done" ? <CircleCheck /> : null}</span>
-                <span className="row-main">
-                  <span className="row-title">{step.label}{step.state === "now" && <span className="visually-hidden"> (next step)</span>}</span>
-                  <span className="meta">{step.detail}</span>
-                </span>
-                {step.state === "now" && step.path && <Link href={`/gameweeks/${id}${step.path}`} className="button small ghost">Open</Link>}
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      {isOrganizer && open && (
-        <section className="card" aria-labelledby="remind-head">
-          <h2 id="remind-head"><Megaphone aria-hidden="true" />Nudge the group</h2>
-          <p className="muted">{missing.length === 0 ? "Everyone has answered." : `${missing.length} still to answer. Paste this into the WhatsApp group.`}</p>
-          <textarea readOnly rows={Math.min(8, reminder.split("\n").length + 1)} value={reminder} aria-label="Reminder message" />
-          <div className="row-actions">
-            <CopyButton text={reminder} />
-            <a href={whatsappShareUrl(reminder)} target="_blank" rel="noopener noreferrer">Open in WhatsApp</a>
-          </div>
-        </section>
-      )}
 
       {recap && <GameweekRecapCard gameweekId={id} recap={recap} url={pageUrl} />}
       {vote && <PlayerOfWeekVote gameweekId={id} vote={vote} ownPlayerId={user.playerId} error={error} saved={saved} />}
@@ -116,50 +81,30 @@ export default async function GameweekPage({
         </section>
       )}
 
-      <section className="card">
-        <div className="section-head">
-          <h2><Users aria-hidden="true" />Players</h2>
-          {isOrganizer && kickedOff && goingNotHere > 0 && (
-            <form action={markAllHereAction}>
-              <input type="hidden" name="gameweekId" value={id} />
-              <button type="submit" className="small"><UserCheck aria-hidden="true" />Mark all {goingNotHere} going as here</button>
-            </form>
-          )}
-        </div>
-        <ul className="plain">
-          {attendance.map((player) => (
-            <li key={player.playerId}>
-              <span className="row-main">
-                <span className="row-title">{player.displayName}</span>
-                <span className="meta">{RSVP_LABEL[player.rsvp]}{player.attended ? ", attended" : ""}</span>
-              </span>
-              {isOrganizer && (
-                <span className="row-actions">
-                  <RsvpButtons gameweekId={id} playerId={player.playerId} status={player.rsvp} action={rsvpAction} small labels={false} />
-                  <AttendedToggle gameweekId={id} playerId={player.playerId} attended={player.attended} action={attendanceAction} />
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
+      <section className="card" aria-labelledby="players-head">
+        <h2 id="players-head"><Users aria-hidden="true" />Who&rsquo;s coming</h2>
+        {(["GOING", "NO_RESPONSE", "NOT_GOING"] as const).map((status) => {
+          const group = attendance.filter((p) => p.rsvp === status);
+          if (group.length === 0) return null;
+          return (
+            <div key={status} className="who-group">
+              <h3 className="meta">{RSVP_LABEL[status]} ({group.length})</h3>
+              <ul className="who-list">
+                {group.map((player) => (
+                  <li key={player.playerId}>
+                    <Link href={playerCardHref(player.playerId)} scroll={false} className="person">
+                      <Avatar playerId={player.playerId} name={player.displayName} />
+                      <span>{player.displayName}{player.attended && <CircleCheck aria-label="attended" className="attended-mark" />}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
       </section>
 
-      {isOrganizer && changes.length > 0 && (
-        <section className="card" aria-labelledby="changes-head">
-          <h2 id="changes-head"><ClipboardList aria-hidden="true" />Changes by organizers</h2>
-          <ul className="plain">
-            {changes.map((c) => (
-              <li key={c.id}>
-                <span className="row-main">
-                  <span className="row-title">{c.playerName}: {CHANGE_LABEL[c.before] ?? c.before} to {CHANGE_LABEL[c.after] ?? c.after}</span>
-                  <span className="meta">{c.field === "RSVP" ? "RSVP" : "Attendance"}, by {c.actorName}</span>
-                </span>
-                <span className="meta">{formatKickoff(c.createdAt)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Talk target={{ type: "GAMEWEEK", id }} talk={talk} page={`/gameweeks/${id}`} people={people} title="Talk" placeholder="Talk about the week…" />
     </main>
   );
 }

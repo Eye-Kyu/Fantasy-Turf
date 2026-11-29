@@ -63,17 +63,16 @@ export async function attendanceAction(formData: FormData): Promise<void> {
     if (error instanceof NotFoundError) redirect("/gameweeks?error=invalid");
     throw error;
   }
-  if (wantsStay(formData)) {
-    revalidatePath(`/gameweeks/${parsed.data.gameweekId}`);
-    return;
-  }
-  backTo(parsed.data.gameweekId, "saved=attendance");
+  revalidatePath(`/gameweeks/${parsed.data.gameweekId}`);
+  revalidatePath(`/gameweeks/${parsed.data.gameweekId}/run`);
+  if (wantsStay(formData)) return;
+  redirect(`/gameweeks/${parsed.data.gameweekId}/run?saved=attendance#players`);
 }
 
 /** Marks everyone who said Going as here. Organizers only. */
 export async function markAllHereAction(formData: FormData): Promise<void> {
   await runFormAction(formData, {
-    schema: gameweekActionSchema, page: (i) => `/gameweeks/${i.gameweekId}`, notice: "all-here",
+    schema: gameweekActionSchema, page: (i) => `/gameweeks/${i.gameweekId}/run#players`, notice: "all-here",
     change: (actor, i) => markGoingAsAttended(getDb(), actor, i.gameweekId),
   });
 }

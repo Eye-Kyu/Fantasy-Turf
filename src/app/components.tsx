@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { playerCardHref } from "@/lib/links";
-import { CalendarDays, CircleCheck, CircleExclamationPoint, Gavel, ListOrdered, Trophy, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, CircleCheck, ClipboardCheck, CircleExclamationPoint, Gavel, ListOrdered, Trophy, Users, type LucideIcon } from "lucide-react";
 import { EVENT_POINTS, LOW_CONCEDE } from "@/lib/constants";
 import { errorMessage, noticeMessage } from "./messages";
 
@@ -216,9 +216,17 @@ const GAMEWEEK_PAGES = [
   { path: "/fines", label: "Fines", Icon: Gavel },
 ] as const;
 
-/** The tab row shared by a gameweek's overview, teams, points and fines pages. */
-export function GameweekNav({ gameweekId, current }: { gameweekId: string; current: (typeof GAMEWEEK_PAGES)[number]["path"] }) {
-  const items = GAMEWEEK_PAGES.map((page) => ({ href: `/gameweeks/${gameweekId}${page.path}`, label: page.label, Icon: page.Icon }));
+/**
+ * The tab row shared by a gameweek's overview, teams, points and fines pages; organizers
+ * also get Run, the game-day screen.
+ */
+export function GameweekNav({ gameweekId, current, organizer = false }: {
+  gameweekId: string;
+  current: (typeof GAMEWEEK_PAGES)[number]["path"] | "/run";
+  organizer?: boolean;
+}) {
+  const pages = organizer ? [...GAMEWEEK_PAGES, { path: "/run", label: "Run", Icon: ClipboardCheck }] : GAMEWEEK_PAGES;
+  const items = pages.map((page) => ({ href: `/gameweeks/${gameweekId}${page.path}`, label: page.label, Icon: page.Icon }));
   return <SubTabs items={items} current={`/gameweeks/${gameweekId}${current}`} label="Gameweek pages" />;
 }
 
