@@ -7,7 +7,7 @@ import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from "drizzle-
 import { alias } from "drizzle-orm/pg-core";
 import type { DbExecutor } from "@/db/client";
 import {
-  bets, fantasySquads, fines, gameDayTeams, gameweeks, matchEvents, matches, playerOfWeekVotes, players, transfers, violationTypes,
+  bets, fantasySquads, fines, gameDayTeams, gameweeks, goalOfWeekVotes, matchEvents, matches, playerOfWeekVotes, players, transfers, violationTypes,
 } from "@/db/schema";
 import { FEED, SOCIAL } from "@/lib/constants";
 import type { SocialTarget } from "@/lib/domain";
@@ -16,6 +16,7 @@ import { voteClosesAt, voteWinners } from "@/lib/social";
 import type { Actor } from "./actor";
 import { getCurrentSeason } from "./fantasy";
 import { getPriceMoves } from "./form";
+import { listGameweekGoals } from "./social";
 import { exactPredictors } from "./predictions";
 import { getTalkSummaries, type ReactionSummary, targetKey } from "./talk";
 
@@ -147,6 +148,35 @@ async function playerOfWeekItems(db: DbExecutor, q: SourceQuery, now: Date): Pro
   return items;
 }
 
+/** Goal of the week results, once each vote has closed; the item's talk is the winning goal's. */
+async function goalOfWeekItems(db: DbExecutor, q: SourceQuery, now: Date): Promise<FeedItem[]> {
+  const closes = sql`${gameweeks.kickoffAt} + make_interval(hours => ${SOCIAL.VOTE_WINDOW_HOURS})`;
+  const weeks = await db
+    .select({ id: gameweeks.id, number: gameweeks.number, kickoffAt: gameweeks.kickoffAt })
+    .from(gameweeks)
+    .where(and(sql`${closes} <= ${now}`, q.before ? sql`${closes} < ${q.before}` : undefined))
+    .orderBy(desc(gameweeks.kickoffAt))
+    .limit(q.limit);
+  const items: FeedItem[] = [];
+  for (const week of weeks) {
+    const votes = await db.select({ eventId: goalOfWeekVotes.eventId }).from(goalOfWeekVotes).where(eq(goalOfWeekVotes.gameweekId, week.id));
+    const result = voteWinners(votes.map((v) => ({ playerId: v.eventId })));
+    if (!result) continue;
+    const goals = (await listGameweekGoals(db, week.id)).filter((g) => result.playerIds.includes(g.eventId));
+    if (goals.length === 0) continue;
+    const matchIds = await db.select({ eventId: matchEvents.id, matchId: matchEvents.matchId }).from(matchEvents).where(inArray(matchEvents.id, goals.map((g) => g.eventId)));
+    const matchOf = new Map(matchIds.map((m) => [m.eventId, m.matchId]));
+    items.push({
+      kind: "gotw", at: voteClosesAt(week.kickoffAt), target: { type: "EVENT", id: goals[0]!.eventId }, gameweekNumber: week.number, gameweekId: week.id, votes: result.votes,
+      goals: goals.map((g) => ({
+        matchId: matchOf.get(g.eventId)!, matchNumber: g.matchNumber,
+        scorer: { playerId: g.scorer.playerId, name: g.scorer.name }, assister: g.assister,
+      })),
+    });
+  }
+  return items;
+}
+
 /** The biggest price moves at the season's latest lock, as one item. */
 async function priceItems(db: DbExecutor, q: SourceQuery): Promise<FeedItem[]> {
   const season = await getCurrentSeason(db);
@@ -205,7 +235,7 @@ export async function getFeed(db: DbExecutor, viewer: Actor, options: { before?:
   // One source after the other: inside a transaction they share a single connection.
   const sources = [
     await goals(db, q), await results(db, q), await fineItems(db, q), await transferItems(db, q),
-    await playerOfWeekItems(db, q, now), await priceItems(db, q), await betItems(db, q),
+    await playerOfWeekItems(db, q, now), await goalOfWeekItems(db, q, now), await priceItems(db, q), await betItems(db, q),
   ];
   const page = mergeFeed(sources, FEED.PAGE_SIZE);
   return { items: await withTalk(db, page.items, viewer), nextBefore: page.nextBefore };

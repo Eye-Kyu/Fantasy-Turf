@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
-import { attendanceSchema, gameweekActionSchema, predictionSchema, rsvpSchema, voteSchema } from "@/lib/schemas";
+import { attendanceSchema, gameweekActionSchema, goalVoteSchema, predictionSchema, rsvpSchema, voteSchema } from "@/lib/schemas";
 import { savePrediction } from "@/server/predictions";
 import { confirmAttendance, setRsvp } from "@/server/calendar";
 import { requireUser, toActor } from "@/server/current-user";
 import { ForbiddenError, NotFoundError, RsvpClosedError } from "@/server/errors";
-import { castVote } from "@/server/social";
+import { castGoalVote, castVote } from "@/server/social";
 import { markGoingAsAttended } from "@/server/gameday";
 import { wantsStay } from "@/lib/forms";
 import { runFormAction } from "../action-helper";
@@ -91,5 +91,13 @@ export async function predictAction(formData: FormData): Promise<void> {
   await runFormAction(formData, {
     schema: predictionSchema, page: (i) => i.back, notice: "prediction",
     change: (actor, i) => savePrediction(getDb(), actor, i),
+  });
+}
+
+/** Casts or changes the signed-in user's goal of the week vote. */
+export async function goalVoteAction(formData: FormData): Promise<void> {
+  await runFormAction(formData, {
+    schema: goalVoteSchema, page: (i) => `/gameweeks/${i.gameweekId}#goal-vote`, notice: "vote",
+    change: (actor, i) => castGoalVote(getDb(), actor, i),
   });
 }

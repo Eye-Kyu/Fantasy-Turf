@@ -33,6 +33,14 @@ export const SOCIAL_TARGETS = ["MATCH", "EVENT", "TRANSFER", "FINE", "GAMEWEEK"]
 
 export type SocialTargetType = (typeof SOCIAL_TARGETS)[number];
 
+/**
+ * Props: after a match a player gives one teammate a tag for how they played. Social
+ * only. The `prop_tag` enum is built from this list; labels are in src/lib/social.ts.
+ */
+export const PROP_TAGS = ["WALL", "ENGINE", "MAGIC", "LEADER", "SNIPER", "VISION"] as const;
+
+export type PropTag = (typeof PROP_TAGS)[number];
+
 /** A thing people can react to and talk about. */
 export interface SocialTarget {
   type: SocialTargetType;

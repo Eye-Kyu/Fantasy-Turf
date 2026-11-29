@@ -2,11 +2,12 @@
 
 import { getDb } from "@/db/client";
 import {
-  addMissedEventSchema, changeEventPlayerSchema, eventActionSchema, gameweekActionSchema, matchActionSchema, motmSchema,
+  addMissedEventSchema, changeEventPlayerSchema, eventActionSchema, gameweekActionSchema, matchActionSchema, motmSchema, propsSchema,
 } from "@/lib/schemas";
 import {
   addMissedEvent, changeEventPlayer, claimScoring, lockGameweek, reconcileMatch, releaseScoring, setManOfTheMatch, voidEvent,
 } from "@/server/scoring";
+import { giveProps } from "@/server/props";
 import { runFormAction } from "../../action-helper";
 
 const page = (input: { matchId?: string }) => `/matches/${input.matchId}`;
@@ -44,4 +45,12 @@ export async function lockGameweekAction(formData: FormData): Promise<void> {
 
 export async function motmAction(formData: FormData): Promise<void> {
   await runFormAction(formData, { schema: motmSchema, page: review, notice: "motm", change: (actor, i) => setManOfTheMatch(getDb(), actor, i.matchId, i.playerId) });
+}
+
+/** Gives (or changes) the signed-in player's props to a teammate in this match. */
+export async function propsAction(formData: FormData): Promise<void> {
+  await runFormAction(formData, {
+    schema: propsSchema, page: (i) => `/matches/${i.matchId}#props`, notice: "props",
+    change: (actor, i) => giveProps(getDb(), actor, i),
+  });
 }

@@ -9,7 +9,7 @@ import { formatCountdown, formatKickoff } from "@/lib/time";
 import { getGameweek, getOwnRsvp, listAttendance } from "@/server/calendar";
 import { requireUser, toActor } from "@/server/current-user";
 import { getGameweekRecap } from "@/server/recap";
-import { getVoteView } from "@/server/social";
+import { getGoalVoteView, getVoteView } from "@/server/social";
 import { getGameweekPredictions } from "@/server/predictions";
 import { PredictionsCard } from "./predictions";
 import { playerCardHref } from "@/lib/links";
@@ -19,7 +19,7 @@ import { Talk } from "../../social/talk";
 import { siteUrl } from "../../site-url";
 import { rsvpAction } from "../actions";
 import { RsvpButtons } from "../../instant";
-import { GameweekRecapCard, PlayerOfWeekVote, VOTE_NOTICES } from "./social";
+import { GameweekRecapCard, GoalOfWeekVote, PlayerOfWeekVote, VOTE_NOTICES } from "./social";
 
 const RSVP_LABEL = { GOING: "Going", NOT_GOING: "Not going", NO_RESPONSE: "No response" } as const;
 
@@ -52,6 +52,7 @@ export default async function GameweekPage({
   const lockAt = teamsLockAt(gameweek.kickoffAt);
   const countdown = formatCountdown(lockAt, now);
   const predictions = await getGameweekPredictions(db, id, toActor(user), now);
+  const goalVote = kickedOff ? await getGoalVoteView(db, id, toActor(user), now) : null;
   const talk = await getTalk(db, { type: "GAMEWEEK", id }, toActor(user));
   const people = await listMentionables(db);
 
@@ -72,6 +73,7 @@ export default async function GameweekPage({
 
       {recap && <GameweekRecapCard gameweekId={id} recap={recap} url={pageUrl} />}
       {vote && <PlayerOfWeekVote gameweekId={id} vote={vote} ownPlayerId={user.playerId} error={error} saved={saved} />}
+      {goalVote && <GoalOfWeekVote gameweekId={id} vote={goalVote} ownUserId={user.userId} />}
 
       {user.playerId && (
         <section className="card">

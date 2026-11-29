@@ -6,7 +6,7 @@ import { SHIRT_NAME_MAX } from "./names";
 import { z } from "zod";
 import { normalizePhone } from "./phone";
 import { MAX_ADJUSTMENT_POINTS, MAX_FINE_POINTS, PLAYERS_PER_SIDE, PREDICTION, SOCIAL, SQUAD } from "./constants";
-import { CHIPS, EVENT_TYPES, REACTIONS, SOCIAL_TARGETS } from "./domain";
+import { CHIPS, EVENT_TYPES, PROP_TAGS, REACTIONS, SOCIAL_TARGETS } from "./domain";
 import { parseNairobiDateTime } from "./time";
 
 const email = z.string().trim().toLowerCase().pipe(z.email());
@@ -266,4 +266,8 @@ export const reactionSchema = z.object({ ...targetFields, reaction: z.enum(REACT
 export const voteSchema = z.object({ gameweekId: z.uuid(), playerId: z.uuid() });
 
 const predictedGoals = z.coerce.number().int().min(0).max(PREDICTION.MAX_GOALS);
+export const goalVoteSchema = z.object({ gameweekId: z.uuid(), eventId: z.uuid() });
+
+export const propsSchema = z.object({ matchId: z.uuid(), playerId: z.uuid(), tag: z.enum(PROP_TAGS) });
+
 export const predictionSchema = z.object({ matchId: z.uuid(), side1: predictedGoals, side2: predictedGoals, back: localPath });

@@ -141,6 +141,13 @@
       "when": 1795943659937,
       "tag": "0019_predictions",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795944120484,
+      "tag": "0020_gotw_and_props",
+      "breakpoints": true
     }
   ]
 }

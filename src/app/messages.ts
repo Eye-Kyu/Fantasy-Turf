@@ -62,6 +62,11 @@ const ERRORS = {
   "vote-self": "You can't vote for yourself.",
   "vote-not-played": "You can only vote for someone who played this gameweek.",
   "prediction-closed": "Predictions closed at kick-off.",
+  "vote-own-goal": "You can't vote for your own goal.",
+  "vote-not-a-goal": "That goal isn't from this gameweek, or it was taken off.",
+  "props-closed": "Props open at kick-off and close 48 hours later.",
+  "props-not-played": "Only players in this match can give props.",
+  "props-not-teammate": "Props go to a teammate on your side.",
 } as const;
 
 const NOTICES = {
@@ -106,6 +111,7 @@ const NOTICES = {
   vote: "Vote saved.",
   "push-settings": "Notification settings saved.",
   prediction: "Prediction saved.",
+  props: "Props given.",
 } as const;
 
 /** The error text for a URL code, or null if the code is unknown. */

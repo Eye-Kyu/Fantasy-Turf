@@ -1068,3 +1068,20 @@ button.switch.on .switch-knob { translate: 20px 0; background: var(--color-accen
 .called { display: flex; flex-wrap: wrap; gap: var(--space-3xs) var(--space-xs); font-size: var(--text-sm); color: var(--color-muted); }
 .called-one.exact { color: var(--color-gold); font-weight: 700; }
 .called-one a { color: inherit; }
+
+/* ---------- Props ---------- */
+.props-picker { display: grid; gap: var(--space-sm); }
+.props-picker > button[type="submit"] { justify-self: start; }
+.prop-tags { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+button.prop-tag {
+  display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: var(--control-h-s); padding: 0 var(--space-sm);
+  background: var(--color-paper-3); color: var(--color-ink); border-color: var(--color-paper-3); border-radius: var(--radius-pill); font-size: var(--text-sm);
+}
+button.prop-tag.mine { background: var(--color-accent); color: var(--color-accent-ink); border-color: var(--color-accent); }
+.prop-badges { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); }
+.prop-badges li { display: inline-flex; align-items: center; gap: var(--space-2xs); font-weight: 700; }
+.prop-badges a { color: inherit; }
+.prop-badge {
+  display: inline-flex; align-items: center; gap: var(--space-3xs); padding: var(--space-3xs) var(--space-xs); border-radius: var(--radius-pill);
+  background: var(--color-paper-3); font-size: var(--text-sm); font-weight: 700;
+}

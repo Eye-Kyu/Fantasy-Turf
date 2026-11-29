@@ -271,6 +271,13 @@ Social only: none of these change points, ratings or bets (`src/server/social.ts
   Exact score +3, right result +1 (`PREDICTION`), counted once the match is reconciled, in a season
   table at `/predictions` (a Table tab). Players may predict their own matches: it is only for fun.
   Results in the feed name who called the exact score.
+- **Goal of the week** (`castGoalVote` in `src/server/social.ts`): like player of the week (same window,
+  count hidden until it closes, ties shared), but for one of the gameweek's goals, never your own.
+  The winner shows on the gameweek page and as a feed item.
+- **Props** (`src/server/props.ts`): from kick-off until the vote closes, a player on a team in a match
+  gives one teammate on the same side a tag (`PROP_TAGS`: The Wall, Engine, Magic feet, Leader,
+  Sniper, Vision), changeable; the teammate is notified when it changes. Badges collect on the
+  profile and player card.
 - **Gameweek in review** on the gameweek page once it has kicked off (`src/server/recap.ts`):
   results, player of the week, top scorer, top assists, most points, best fantasy squad (once
   locked) and fines, as a WhatsApp message (`gameweekRecapText` in `src/lib/share.ts`) and a
@@ -337,6 +344,8 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `attendance_audit_logs` | Organizer changes to someone else's RSVP or attendance: who, when, before and after |
 | `fine_appeals` | One appeal per fine: reason, status (open, upheld, rejected), who decided and their reply |
 | `match_predictions` | One score prediction per person per match (side 1 and side 2 goals), until kick-off |
+| `goal_of_week_votes` | One goal of the week vote per user per gameweek (a goal event) |
+| `props` | One props tag per giver per match, to a teammate on their side |
 | `notifications` | In-app notifications (kind, text, link, read time) shown under the masthead bell; `pushed_at` once handed to push, `dedupe_key` for scheduled reminders |
 | `push_subscriptions`, `push_mutes` | Devices that turned on phone notifications (endpoint and keys), and the notification groups a person muted |
 

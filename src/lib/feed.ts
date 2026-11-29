@@ -26,6 +26,7 @@ export type FeedItem = FeedBase &
     | { kind: "fine"; player: FeedPerson; violation: string; points: number }
     | { kind: "transfer"; manager: FeedPerson; out: FeedPerson; in: FeedPerson }
     | { kind: "potw"; gameweekId: string; winners: FeedPerson[]; votes: number }
+    | { kind: "gotw"; gameweekId: string; goals: { matchId: string; matchNumber: number; scorer: FeedPerson; assister: FeedPerson | null }[]; votes: number }
     | { kind: "prices"; risers: (FeedPerson & { change: number })[]; fallers: (FeedPerson & { change: number })[] }
     | { kind: "bets"; winners: (FeedPerson & { won: number })[] }
   );

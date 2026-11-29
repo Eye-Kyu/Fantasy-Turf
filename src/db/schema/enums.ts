@@ -1,6 +1,6 @@
 import { pgEnum } from "drizzle-orm/pg-core";
 import { USER_ROLES } from "../../lib/auth/roles";
-import { CHIPS, EVENT_TYPES, REACTIONS, SOCIAL_TARGETS } from "../../lib/domain";
+import { CHIPS, EVENT_TYPES, PROP_TAGS, REACTIONS, SOCIAL_TARGETS } from "../../lib/domain";
 
 // Values come from src/lib/auth/roles.ts (see there for what each role may do).
 export const userRole = pgEnum("user_role", USER_ROLES);
@@ -36,3 +36,6 @@ export const fantasyChip = pgEnum("fantasy_chip", CHIPS);
 export const attendanceField = pgEnum("attendance_field", ["RSVP", "ATTENDED"]);
 
 export const appealStatus = pgEnum("appeal_status", ["OPEN", "UPHELD", "REJECTED"]);
+
+// Values come from src/lib/domain.ts (labels in src/lib/social.ts).
+export const propTag = pgEnum("prop_tag", PROP_TAGS);

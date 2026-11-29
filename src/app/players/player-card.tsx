@@ -8,6 +8,8 @@ import { getRecentForm } from "@/server/form";
 import { getPictureVersion } from "@/server/pictures";
 import { getPlayerProfile } from "@/server/players";
 import { getSeasonTotals } from "@/server/points";
+import { getPlayerProps } from "@/server/props";
+import { PropBadges } from "./prop-badges";
 import { Avatar, FormBars } from "../components";
 
 /**
@@ -24,6 +26,7 @@ export async function PlayerCard({ playerId }: { playerId: string }) {
   const totals = season ? (await getSeasonTotals(db, season.id)).find((row) => row.playerId === playerId) : undefined;
   const recent = season ? await getRecentForm(db, season.id) : null;
   const form = recent?.form.get(playerId) ?? [];
+  const kudos = await getPlayerProps(db, playerId);
 
   return (
     <div className="player-card">
@@ -45,6 +48,7 @@ export async function PlayerCard({ playerId }: { playerId: string }) {
       {form.length > 0 && recent && (
         <p className="player-card-form"><span className="meta">Form</span><FormBars points={form} gameweeks={recent.gameweeks} /></p>
       )}
+      <PropBadges props={kudos} />
       <Link href={`/players/${playerId}`} className="button ghost">Full profile<ChevronRight aria-hidden="true" /></Link>
     </div>
   );

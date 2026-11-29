@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeftRight, Coins, Flag, Gavel, Goal, MessageCircle, Star, TrendingUp, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Coins, Flag, Gavel, Goal, MessageCircle, Star, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
 import type { FeedItem, FeedKind, FeedPerson } from "@/lib/feed";
 import { feedItemKey } from "@/lib/feed";
 import { playerCardHref } from "@/lib/links";
@@ -11,7 +11,7 @@ import { reactionAction } from "../social/actions";
 import { ReactionBar } from "../social/reaction-bar";
 
 const ICON: Record<FeedKind, LucideIcon> = {
-  goal: Goal, result: Flag, fine: Gavel, transfer: ArrowLeftRight, potw: Star, prices: TrendingUp, bets: Coins,
+  goal: Goal, result: Flag, fine: Gavel, transfer: ArrowLeftRight, potw: Star, gotw: Trophy, prices: TrendingUp, bets: Coins,
 };
 
 function Who({ person }: { person: FeedPerson }) {
@@ -42,6 +42,7 @@ function faces(item: FeedItem): FeedPerson[] {
     case "fine": return [item.player];
     case "transfer": return [item.manager];
     case "potw": return item.winners;
+    case "gotw": return item.goals.map((g) => g.scorer);
     case "prices": return [...item.risers, ...item.fallers].slice(0, 3);
     case "bets": return item.winners;
   }
@@ -68,6 +69,16 @@ function Headline({ item }: { item: FeedItem }) {
       return <><Who person={item.manager} /> brought in <Who person={item.in} /> for <Who person={item.out} /></>;
     case "potw":
       return <><Names people={item.winners} /> {item.winners.length === 1 ? "is" : "are"} player of the week <span className="feed-sub">{item.votes} vote{item.votes === 1 ? "" : "s"}</span></>;
+    case "gotw":
+      return (
+        <>
+          Goal of the week: <Names people={item.goals.map((g) => g.scorer)} />
+          <span className="feed-sub">
+            {item.goals.map((g, i) => <span key={g.matchId + i}>{i > 0 && "; "}Match {g.matchNumber}{g.assister && <>, set up by <Who person={g.assister} /></>}</span>)}
+            {" · "}{item.votes} vote{item.votes === 1 ? "" : "s"}
+          </span>
+        </>
+      );
     case "prices":
       return (
         <span>
@@ -103,6 +114,7 @@ function openHref(item: FeedItem, inThread: boolean): string | null {
     case "fine":
     case "transfer": return inThread ? null : targetHref(item.target!);
     case "potw": return `/gameweeks/${item.gameweekId}#vote`;
+    case "gotw": return inThread ? `/gameweeks/${item.gameweekId}#goal-vote` : targetHref(item.target!);
     case "prices": return "/fantasy?tab=transfers";
     case "bets": return "/bets";
   }
@@ -111,7 +123,7 @@ function openHref(item: FeedItem, inThread: boolean): string | null {
 /** What the card's tap target says to a screen reader. */
 const OPEN_LABEL: Record<FeedKind, string> = {
   goal: "Open the goal", result: "Open the match", fine: "Open the fine", transfer: "Open the transfer",
-  potw: "Open the vote", prices: "Open the market", bets: "Open bets",
+  potw: "Open the vote", gotw: "Open the goal", prices: "Open the market", bets: "Open bets",
 };
 
 /**

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Goal, Hand, Image as ImageIcon, ListChecks, Send, Share2, Shield, Timer } from "lucide-react";
+import { Goal, Hand, HeartHandshake, Image as ImageIcon, ListChecks, Send, Share2, Shield, Timer } from "lucide-react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -14,7 +14,11 @@ import { NotFoundError } from "@/server/errors";
 import { getMatchView } from "@/server/scoring";
 import { getTalk, listMentionables } from "@/server/talk";
 import { Notices, Scoreboard, kitClass } from "../../components";
-import { claimScoringAction, releaseScoringAction } from "./actions";
+import { claimScoringAction, propsAction, releaseScoringAction } from "./actions";
+import { PropsPicker } from "./props-picker";
+import { getMatchProps } from "@/server/props";
+import { PROP_LABEL } from "@/lib/social";
+import { playerCardHref } from "@/lib/links";
 import { Talk } from "../../social/talk";
 import { LiveRefresh } from "../../live-refresh";
 
@@ -90,6 +94,7 @@ export default async function MatchPage({
     scorers: [...involvement.values()],
   });
   const talk = await getTalk(db, { type: "MATCH", id }, toActor(user));
+  const kudos = await getMatchProps(db, id, toActor(user));
   const people = await listMentionables(db);
 
   return (
@@ -146,6 +151,28 @@ export default async function MatchPage({
           })}
         </ul>
       </section>
+
+      {(kudos.given.length > 0 || (kudos.open && kudos.teammates.length > 0)) && (
+        <section className="card" id="props" aria-labelledby="props-head">
+          <h2 id="props-head"><HeartHandshake aria-hidden="true" />Props</h2>
+          {kudos.open && kudos.teammates.length > 0 && (
+            <>
+              <p className="muted">Who stood out on your side? Give one teammate props. You can change it for 48 hours after kick-off.</p>
+              <PropsPicker matchId={id} teammates={kudos.teammates} mine={kudos.mine} action={propsAction} />
+            </>
+          )}
+          {kudos.given.length > 0 && (
+            <ul className="prop-badges" aria-label="Props given in this match">
+              {kudos.given.map((g) => (
+                <li key={`${g.playerId}-${g.tag}`}>
+                  <Link href={playerCardHref(g.playerId)} scroll={false}>{g.name}</Link>
+                  <span className="prop-badge"><span aria-hidden="true">{PROP_LABEL[g.tag].emoji}</span>{PROP_LABEL[g.tag].label}{g.count > 1 && ` ×${g.count}`}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <Talk target={{ type: "MATCH", id }} talk={talk} page={`/matches/${id}`} people={people} title="Banter" placeholder="Who was the real man of the match?" />
 
