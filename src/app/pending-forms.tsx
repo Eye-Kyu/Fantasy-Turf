@@ -16,6 +16,9 @@ export function PendingForms() {
   useEffect(() => {
     const onSubmit = (event: SubmitEvent) => {
       const form = event.target as HTMLFormElement;
+      // Instant forms (reactions) show their result before the server answers; a second tap
+      // is a real second toggle, not a double submit.
+      if (form.dataset.instant !== undefined) return;
       if (form.dataset.pending === "true") {
         event.preventDefault();
         return;

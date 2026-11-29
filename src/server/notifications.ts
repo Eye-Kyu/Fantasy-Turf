@@ -7,7 +7,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import { notifications, players } from "@/db/schema";
 
-export type NotificationKind = "fined" | "fine-voided" | "bets-settled" | "comment" | "appeal" | "appeal-resolved" | "gameweek-locked";
+export type NotificationKind = "fined" | "fine-voided" | "bets-settled" | "comment" | "mention" | "appeal" | "appeal-resolved" | "gameweek-locked";
 
 /** How many notifications the bell lists; older ones stay in the table. */
 export const NOTIFICATION_LIST_SIZE = 20;

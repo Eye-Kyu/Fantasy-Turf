@@ -899,3 +899,19 @@ details.explain summary { display: inline-flex; align-items: center; gap: var(--
 }
 .me-menu-list form button.link.on-field { width: 100%; justify-content: flex-start; min-height: var(--control-h-s); padding: 0 var(--space-md); color: var(--color-muted); text-decoration: none; }
 .me-menu-list form button.link.on-field span { display: inline; }
+
+/* ---------- Talk: threads under matches, goals, photos and feed items ---------- */
+
+.talk { display: grid; gap: var(--space-sm); }
+.comments li { gap: var(--space-sm); }
+.comments .row-main { flex: 1; }
+.comment-actions { display: flex; gap: var(--space-md); align-items: center; }
+button.link.small-link { font-size: var(--text-sm); color: var(--color-muted); text-decoration: none; font-weight: 700; }
+button.link.small-link:hover { color: var(--color-ink); }
+a.mention { color: var(--color-sky); text-decoration: none; }
+a.mention:hover { text-decoration: underline; }
+.comment-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-xs); align-items: end; }
+.comment-box textarea { min-height: var(--control-h); field-sizing: content; max-height: 10rem; resize: none; }
+.comment-box > button { min-height: var(--control-h); padding: 0 var(--space-md); }
+.mention-list { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.reactions.compact button.reaction { min-height: 30px; padding: 0 var(--space-xs); font-size: var(--text-sm); }

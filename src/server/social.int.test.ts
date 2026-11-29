@@ -1,54 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { confirmAttendance } from "./calendar";
-import { NotFoundError, SocialError } from "./errors";
+import { SocialError } from "./errors";
 import { kickoff, setupMatch as setup } from "./match-test-utils";
-import { addComment, castVote, getMatchSocial, getVoteView, removeComment, toggleReaction } from "./social";
+import { castVote, getVoteView } from "./social";
 import { withRollback } from "./test-utils";
 
 const duringVote = new Date(kickoff.getTime() + 60 * 60 * 1000);
 const afterVote = new Date(kickoff.getTime() + 49 * 60 * 60 * 1000);
-
-describe("match comments", () => {
-  it("shows comments oldest first and lets the author or an organizer remove them", () =>
-    withRollback(async (db) => {
-      const s = await setup(db);
-      await addComment(db, s.a1.actor, { matchId: s.matchId, body: "What a game" });
-      await addComment(db, s.b1.actor, { matchId: s.matchId, body: "Rematch next week" });
-
-      const seenByA1 = await getMatchSocial(db, s.matchId, s.a1.actor);
-      expect(seenByA1.comments.map((c) => [c.authorName, c.body, c.canRemove])).toEqual([
-        ["A1", "What a game", true],
-        ["B1", "Rematch next week", false],
-      ]);
-
-      const b1Comment = seenByA1.comments[1]!.id;
-      await expect(removeComment(db, s.a1.actor, b1Comment)).rejects.toMatchObject({ code: "comment-not-yours" });
-      await removeComment(db, s.organizer.actor, b1Comment);
-      await removeComment(db, s.organizer.actor, b1Comment); // twice is harmless
-      expect((await getMatchSocial(db, s.matchId, s.a1.actor)).comments).toHaveLength(1);
-    }));
-
-  it("refuses an unknown match", () =>
-    withRollback(async (db) => {
-      const s = await setup(db);
-      await expect(addComment(db, s.a1.actor, { matchId: crypto.randomUUID(), body: "hi" })).rejects.toBeInstanceOf(NotFoundError);
-    }));
-});
-
-describe("match reactions", () => {
-  it("toggles a reaction on and off and counts per person", () =>
-    withRollback(async (db) => {
-      const s = await setup(db);
-      await toggleReaction(db, s.a1.actor, { matchId: s.matchId, reaction: "FIRE" });
-      await toggleReaction(db, s.b1.actor, { matchId: s.matchId, reaction: "FIRE" });
-      let fire = (await getMatchSocial(db, s.matchId, s.a1.actor)).reactions.find((r) => r.reaction === "FIRE");
-      expect(fire).toMatchObject({ count: 2, mine: true });
-
-      await toggleReaction(db, s.a1.actor, { matchId: s.matchId, reaction: "FIRE" });
-      fire = (await getMatchSocial(db, s.matchId, s.a1.actor)).reactions.find((r) => r.reaction === "FIRE");
-      expect(fire).toMatchObject({ count: 1, mine: false });
-    }));
-});
 
 describe("player of the week vote", () => {
   async function played(db: Parameters<typeof setup>[0]) {

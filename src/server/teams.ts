@@ -10,6 +10,7 @@ import type { DbExecutor } from "@/db/client";
 import { attendances, gameDayTeamPlayers, gameDayTeams, gameweeks, matches, players } from "@/db/schema";
 import { areTeamsLocked } from "@/lib/gameweek";
 import { type Actor, assertCan } from "./actor";
+import { deleteTalkFor } from "./talk";
 import { isUniqueViolation } from "./db-errors";
 import { NotFoundError, PlayerNotGoingError, TeamSizeError, TeamsLockedError } from "./errors";
 
@@ -60,7 +61,11 @@ export async function createMatch(db: DbExecutor, actor: Actor, gameweekId: stri
 export async function deleteMatch(db: DbExecutor, actor: Actor, matchId: string, now = new Date()) {
   const match = await loadMatch(db, matchId);
   assertCanSort(actor, match.kickoffAt, now);
-  await db.delete(matches).where(eq(matches.id, matchId));
+  // Comments and reactions point at the match by id, not by foreign key, so they go first.
+  await db.transaction(async (tx) => {
+    await deleteTalkFor(tx, { type: "MATCH", id: matchId });
+    await tx.delete(matches).where(eq(matches.id, matchId));
+  });
 }
 
 /**

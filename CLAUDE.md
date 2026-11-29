@@ -245,9 +245,13 @@ notifications (the masthead bell, `/notifications`) cover fines, appeals, commen
 Social only: none of these change points, ratings or bets (`src/server/social.ts`, rules in
 `src/lib/social.ts`, limits in `SOCIAL` in constants).
 
-- **Banter** on every match page: reactions (fire, goat, clap, laugh, shock; tap to toggle,
-  one of each per person) and comments up to 280 characters. Authors remove their own,
-  organizers anyone's (`moderateComments`); removal is soft.
+- **Talk** (`src/server/talk.ts`, UI in `src/app/social/`): reactions (fire, goat, clap, laugh,
+  shock; tap to toggle, one of each per person, shown at once) and comments up to 280 characters
+  on any social target: a match (its Banter), a goal or other event, a transfer, a fine or a
+  gameweek (`SOCIAL_TARGETS` in `src/lib/domain.ts`). Authors remove their own, organizers anyone's
+  (`moderateComments`); removal is soft. **@mentions** (`mentionSegments` in `src/lib/social.ts`:
+  display, short or shirt name; a name two players share mentions nobody) notify the person;
+  the target's owner and the thread hear about other comments. Reply starts the box with "@Name".
 - **Player of the week**: anyone signed in votes for one player who played that gameweek
   (not themselves), from kick-off until 48 hours later, and may change their vote while it is
   open. The running count is hidden until it closes; ties are shared.
@@ -304,7 +308,7 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `fantasy_chips` | Chips played: squad, gameweek, chip; unique per squad and chip (once a season) and per squad and gameweek (one at a time) |
 | `bets` | Points-based bets and resolution |
 | `point_adjustments` | Manual season leaderboard points (bonus or penalty) with a reason; voided, never deleted |
-| `match_comments`, `match_reactions` | Banter on a match: short comments (soft-removed) and one reaction of each kind per person |
+| `social_comments`, `social_reactions` | Talk on any social target (type + id, no foreign key; a match deleted before the lock takes its talk with it): short comments (soft-removed) and one reaction of each kind per person. Migration 0016 moved the old match banter here |
 | `player_of_week_votes` | One player of the week vote per user per gameweek |
 | `attendance_audit_logs` | Organizer changes to someone else's RSVP or attendance: who, when, before and after |
 | `fine_appeals` | One appeal per fine: reason, status (open, upheld, rejected), who decided and their reply |

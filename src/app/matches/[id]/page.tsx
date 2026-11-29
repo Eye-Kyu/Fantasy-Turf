@@ -12,12 +12,12 @@ import { formatClock, formatKickoff } from "@/lib/time";
 import { requireUser, toActor } from "@/server/current-user";
 import { NotFoundError } from "@/server/errors";
 import { getMatchView, listMatchAudit } from "@/server/scoring";
-import { getMatchSocial } from "@/server/social";
+import { getTalk, listMentionables } from "@/server/talk";
 import { Notices, Scoreboard, kitClass } from "../../components";
 import {
   addMissedEventAction, changePlayerAction, claimScoringAction, lockGameweekAction, motmAction, reconcileAction, releaseScoringAction, voidEventAction,
 } from "./actions";
-import { MatchTalk, TALK_NOTICES } from "./talk";
+import { Talk } from "../../social/talk";
 import { LiveRefresh } from "../../live-refresh";
 
 const LABEL = { GOAL: "Goal", ASSIST: "Assist", SAVE: "Save", KEY_TACKLE: "Key tackle" } as const;
@@ -102,7 +102,7 @@ export default async function MatchPage({
     teams: teams.map((team) => ({ name: team.name, goals: score[team.id] ?? 0 })),
     scorers: [...involvement.values()],
   });
-  const [audit, social] = await Promise.all([isOrganizer ? listMatchAudit(db, id) : [], getMatchSocial(db, id, toActor(user))]);
+  const [audit, talk, people] = await Promise.all([isOrganizer ? listMatchAudit(db, id) : [], getTalk(db, { type: "MATCH", id }, toActor(user)), listMentionables(db)]);
 
   return (
     <main>
@@ -114,7 +114,7 @@ export default async function MatchPage({
           {locked ? <span className="status done">Gameweek locked</span> : match.reconciledAt ? <span className="status ok">Reconciled</span> : isLive ? <span className="status live pulse">Live</span> : null}
         </p>
       </header>
-      <Notices error={error && !TALK_NOTICES.has(error) ? error : undefined} saved={saved && !TALK_NOTICES.has(saved) ? saved : undefined} />
+      <Notices error={error} saved={saved} />
 
       {isLive && <LiveRefresh />}
       <Scoreboard teams={teams} score={score} scorers={scorers} />
@@ -172,7 +172,7 @@ export default async function MatchPage({
         </ul>
       </section>
 
-      <MatchTalk matchId={id} social={social} error={error} saved={saved} />
+      <Talk target={{ type: "MATCH", id }} talk={talk} page={`/matches/${id}`} people={people} title="Banter" placeholder="Who was the real man of the match?" />
 
       {canReview && (
         <section className="card">

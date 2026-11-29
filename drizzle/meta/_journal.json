@@ -113,6 +113,20 @@
       "when": 1795877723682,
       "tag": "0015_team_sides",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795938726047,
+      "tag": "0016_social_targets",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795938744388,
+      "tag": "0017_drop_match_social",
+      "breakpoints": true
     }
   ]
 }

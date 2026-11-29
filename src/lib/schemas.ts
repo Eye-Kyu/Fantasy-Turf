@@ -6,7 +6,7 @@ import { SHIRT_NAME_MAX } from "./names";
 import { z } from "zod";
 import { normalizePhone } from "./phone";
 import { MAX_ADJUSTMENT_POINTS, MAX_FINE_POINTS, PLAYERS_PER_SIDE, SOCIAL, SQUAD } from "./constants";
-import { CHIPS, EVENT_TYPES, REACTIONS } from "./domain";
+import { CHIPS, EVENT_TYPES, REACTIONS, SOCIAL_TARGETS } from "./domain";
 import { parseNairobiDateTime } from "./time";
 
 const email = z.string().trim().toLowerCase().pipe(z.email());
@@ -249,10 +249,18 @@ export const resetPasswordSchema = z.object({
 
 // --- Social ---
 
-export const commentSchema = z.object({ matchId: z.uuid(), body: z.string().trim().min(1).max(SOCIAL.COMMENT_MAX_LENGTH) });
+/**
+ * A page on this site to come back to after a form ("/matches/…#talk"): one leading slash,
+ * never "//" or "/\" (which browsers treat as another site), no spaces.
+ */
+export const localPath = z.string().max(300).regex(/^\/(?![/\\])\S*$/);
 
-export const removeCommentSchema = z.object({ matchId: z.uuid(), commentId: z.uuid() });
+const targetFields = { targetType: z.enum(SOCIAL_TARGETS), targetId: z.uuid(), back: localPath };
 
-export const reactionSchema = z.object({ matchId: z.uuid(), reaction: z.enum(REACTIONS) });
+export const commentSchema = z.object({ ...targetFields, body: z.string().trim().min(1).max(SOCIAL.COMMENT_MAX_LENGTH) });
+
+export const removeCommentSchema = z.object({ commentId: z.uuid(), back: localPath });
+
+export const reactionSchema = z.object({ ...targetFields, reaction: z.enum(REACTIONS) });
 
 export const voteSchema = z.object({ gameweekId: z.uuid(), playerId: z.uuid() });

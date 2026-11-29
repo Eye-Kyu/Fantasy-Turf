@@ -2,21 +2,23 @@ import { sql } from "drizzle-orm";
 import { check, index, pgTable, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core";
 import { createdAt, id, timestamptz } from "./columns";
 import { gameweeks } from "./calendar";
-import { matchReaction } from "./enums";
-import { matches } from "./matches";
+import { matchReaction, socialTarget } from "./enums";
 import { players, users } from "./people";
 
 // Social features: banter on a match and the player of the week vote. None of it
 // changes points, ratings or bets.
 
-/** A short comment on a match. Removed by its author or an organizer (soft, never deleted). */
-export const matchComments = pgTable(
-  "match_comments",
+/**
+ * A short comment on any social target (a match, a goal, a transfer, ...). The target is
+ * a type and an id rather than a foreign key, so one table serves them all; the service
+ * checks the target exists. Removed by its author or an organizer (soft, never deleted).
+ */
+export const socialComments = pgTable(
+  "social_comments",
   {
     id: id(),
-    matchId: uuid()
-      .notNull()
-      .references(() => matches.id, { onDelete: "cascade" }),
+    targetType: socialTarget().notNull(),
+    targetId: uuid().notNull(),
     authorId: uuid()
       .notNull()
       .references(() => users.id),
@@ -26,26 +28,25 @@ export const matchComments = pgTable(
     removedById: uuid().references(() => users.id),
   },
   (t) => [
-    index().on(t.matchId, t.createdAt),
+    index().on(t.targetType, t.targetId, t.createdAt),
     // Mirrors SOCIAL.COMMENT_MAX_LENGTH in src/lib/constants.ts.
-    check("match_comments_body_length", sql`char_length(${t.body}) between 1 and 280`),
+    check("social_comments_body_length", sql`char_length(${t.body}) between 1 and 280`),
   ],
 );
 
-/** One reaction of each kind per person per match; toggled on and off. */
-export const matchReactions = pgTable(
-  "match_reactions",
+/** One reaction of each kind per person per target; toggled on and off. */
+export const socialReactions = pgTable(
+  "social_reactions",
   {
-    matchId: uuid()
-      .notNull()
-      .references(() => matches.id, { onDelete: "cascade" }),
+    targetType: socialTarget().notNull(),
+    targetId: uuid().notNull(),
     userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     reaction: matchReaction().notNull(),
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.matchId, t.userId, t.reaction] })],
+  (t) => [primaryKey({ columns: [t.targetType, t.targetId, t.userId, t.reaction] })],
 );
 
 /** A player of the week vote: one per voter per gameweek, changeable while the vote is open. */
