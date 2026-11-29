@@ -1,9 +1,10 @@
 "use client";
 
 import { Send } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useOptimistic, useRef, useState } from "react";
 import { SOCIAL } from "@/lib/constants";
 import type { SocialTargetType } from "@/lib/domain";
+import { StayField } from "../instant";
 
 /** The custom event a Reply button sends to its thread's comment box. */
 const REPLY_EVENT = "talk-reply";
@@ -30,6 +31,8 @@ export function CommentBox({ targetType, targetId, back, people, action, placeho
   placeholder?: string;
 }) {
   const [value, setValue] = useState("");
+  // What was just sent, shown under the thread until the page comes back with it.
+  const [sending, addSending] = useOptimistic<string[], string>([], (list, body) => [...list, body]);
   const [caret, setCaret] = useState(0);
   const box = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
@@ -67,42 +70,48 @@ export function CommentBox({ targetType, targetId, back, people, action, placeho
   }
 
   return (
-    <form
-      className="comment-box"
-      action={async (formData) => {
-        setValue("");
-        await action(formData);
-      }}
-    >
-      <input type="hidden" name="targetType" value={targetType} />
-      <input type="hidden" name="targetId" value={targetId} />
-      <input type="hidden" name="back" value={back} />
-      <label className="visually-hidden" htmlFor={`${listId}-box`}>Add a comment</label>
-      <textarea
-        id={`${listId}-box`}
-        ref={box}
-        name="body"
-        required
-        rows={1}
-        maxLength={SOCIAL.COMMENT_MAX_LENGTH}
-        placeholder={placeholder}
-        value={value}
-        aria-controls={suggestions.length > 0 ? listId : undefined}
-        onChange={(event) => {
-          setValue(event.target.value);
-          setCaret(event.target.selectionStart);
+    <>
+      {sending.map((body, i) => <p key={i} className="comment-sending" aria-live="polite"><span className="visually-hidden">Sending: </span>{body}</p>)}
+      <form
+        className="comment-box"
+        data-instant=""
+        action={async (formData) => {
+          addSending(String(formData.get("body") ?? "").trim());
+          setValue("");
+          await action(formData);
         }}
-        onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
-      />
-      <button type="submit" className="small" aria-label="Post comment"><Send aria-hidden="true" /></button>
-      {suggestions.length > 0 && (
-        <div className="mention-list" id={listId} role="group" aria-label="Mention someone">
-          {suggestions.map((p) => (
-            <button key={p.playerId} type="button" className="small ghost" onClick={() => pick(p.name)}>@{p.name}</button>
-          ))}
-        </div>
-      )}
-    </form>
+      >
+        <StayField />
+        <input type="hidden" name="targetType" value={targetType} />
+        <input type="hidden" name="targetId" value={targetId} />
+        <input type="hidden" name="back" value={back} />
+        <label className="visually-hidden" htmlFor={`${listId}-box`}>Add a comment</label>
+        <textarea
+          id={`${listId}-box`}
+          ref={box}
+          name="body"
+          required
+          rows={1}
+          maxLength={SOCIAL.COMMENT_MAX_LENGTH}
+          placeholder={placeholder}
+          value={value}
+          aria-controls={suggestions.length > 0 ? listId : undefined}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setCaret(event.target.selectionStart);
+          }}
+          onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+        />
+        <button type="submit" className="small" aria-label="Post comment"><Send aria-hidden="true" /></button>
+        {suggestions.length > 0 && (
+          <div className="mention-list" id={listId} role="group" aria-label="Mention someone">
+            {suggestions.map((p) => (
+              <button key={p.playerId} type="button" className="small ghost" onClick={() => pick(p.name)}>@{p.name}</button>
+            ))}
+          </div>
+        )}
+      </form>
+    </>
   );
 }
 

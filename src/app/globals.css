@@ -971,3 +971,18 @@ a.standing:hover { background: var(--color-paper-2); }
 .feed-comments:hover { color: var(--color-ink); }
 .feed-more { justify-self: start; }
 .feed-card .face-stack { --face-ring: var(--color-paper-2); }
+
+/* ---------- Instant controls: face picker, a comment on its way ---------- */
+
+.face-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--space-xs); }
+button.face-pick {
+  display: grid; justify-items: center; gap: var(--space-3xs); width: 100%; min-height: 0; padding: var(--space-sm) var(--space-2xs);
+  background: var(--color-paper-3); color: var(--color-ink); border-color: var(--color-paper-3); border-radius: var(--radius-control);
+  font-size: var(--text-sm); text-align: center; white-space: normal;
+}
+button.face-pick:hover { background: var(--color-paper-4); border-color: var(--color-paper-4); }
+button.face-pick.mine, button.face-pick.mine:hover { background: var(--color-accent); color: var(--color-accent-ink); border-color: var(--color-accent); }
+.face-pick-name { font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.face-pick-detail { font-size: var(--text-xs, 0.75rem); opacity: 0.8; }
+.comment-sending { margin: 0; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-control); background: var(--color-paper-3); opacity: 0.7; }
+.rsvp-buttons form { display: contents; }

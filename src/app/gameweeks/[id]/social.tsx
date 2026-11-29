@@ -4,6 +4,7 @@ import { formatKickoff } from "@/lib/time";
 import type { VoteView } from "@/server/social";
 import { Notices } from "../../components";
 import { voteAction } from "../actions";
+import { FacePicker } from "../../instant";
 import { CopyButton } from "./teams/copy-button";
 
 /** Notice codes from the vote form, shown in the vote card (the #vote anchor scrolls past the top). */
@@ -49,16 +50,13 @@ export function PlayerOfWeekVote({
             Who was the best on the pitch? Voting closes {formatKickoff(vote.closesAt)}; the winner is revealed then.
             {vote.totalVotes > 0 && ` ${vote.totalVotes} vote${vote.totalVotes === 1 ? "" : "s"} so far.`}
           </p>
-          <form action={voteAction} className="row-actions">
-            <input type="hidden" name="gameweekId" value={gameweekId} />
-            <label>Your pick
-              <select name="playerId" defaultValue={vote.myVote ?? ""} required>
-                <option value="" disabled>Choose a player</option>
-                {choices.map((c) => <option key={c.playerId} value={c.playerId}>{c.displayName}</option>)}
-              </select>
-            </label>
-            <button type="submit" className="small">{vote.myVote ? "Change vote" : "Vote"}</button>
-          </form>
+          <FacePicker
+            label="Your pick for player of the week"
+            people={choices.map((c) => ({ id: c.playerId, playerId: c.playerId, name: c.displayName }))}
+            mine={vote.myVote}
+            action={voteAction}
+            fields={{ gameweekId }}
+          />
         </>
       )}
     </section>

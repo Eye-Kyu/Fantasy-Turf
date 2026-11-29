@@ -9,6 +9,7 @@ import { requireUser, toActor } from "@/server/current-user";
 import { ForbiddenError, NotFoundError, RsvpClosedError } from "@/server/errors";
 import { castVote } from "@/server/social";
 import { markGoingAsAttended } from "@/server/gameday";
+import { wantsStay } from "@/lib/forms";
 import { runFormAction } from "../action-helper";
 
 /** Sends the user back to the gameweek page with a notice or error code. */
@@ -35,6 +36,12 @@ export async function rsvpAction(formData: FormData): Promise<void> {
     if (error instanceof NotFoundError) redirect("/gameweeks?error=invalid");
     throw error;
   }
+  // An instant button already shows the answer: refresh in place.
+  if (wantsStay(formData)) {
+    revalidatePath("/");
+    revalidatePath(`/gameweeks/${gameweekId}`);
+    return;
+  }
   // Answered from the home screen's next-match card: stay on the home screen.
   if (formData.get("from") === "home") {
     revalidatePath("/");
@@ -55,6 +62,10 @@ export async function attendanceAction(formData: FormData): Promise<void> {
     if (error instanceof ForbiddenError) backTo(parsed.data.gameweekId, "error=forbidden");
     if (error instanceof NotFoundError) redirect("/gameweeks?error=invalid");
     throw error;
+  }
+  if (wantsStay(formData)) {
+    revalidatePath(`/gameweeks/${parsed.data.gameweekId}`);
+    return;
   }
   backTo(parsed.data.gameweekId, "saved=attendance");
 }

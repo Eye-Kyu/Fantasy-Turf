@@ -6,6 +6,7 @@ import type { TalkComment, TalkView } from "@/server/talk";
 import { Avatar } from "../components";
 import { commentAction, reactionAction, removeCommentAction } from "./actions";
 import { CommentBox, ReplyButton } from "./comment-box";
+import { CommentRow, RemoveCommentButton } from "../instant";
 import { ReactionBar } from "./reaction-bar";
 
 /** A comment's text with its @mentions drawn as links to the players' profiles. */
@@ -46,7 +47,7 @@ export function Talk({ target, talk, page, anchor = "talk", people, title, place
       {talk.comments.length > 0 && (
         <ul className="plain comments">
           {talk.comments.map((comment) => (
-            <li key={comment.id}>
+            <CommentRow key={comment.id}>
               {comment.authorPlayerId && <Avatar playerId={comment.authorPlayerId} name={comment.authorName} />}
               <span className="row-main">
                 <span className="meta comment-meta">
@@ -56,16 +57,10 @@ export function Talk({ target, talk, page, anchor = "talk", people, title, place
                 <CommentText comment={comment} />
                 <span className="comment-actions">
                   <ReplyButton targetType={target.type} targetId={target.id} name={comment.authorName} />
-                  {comment.canRemove && (
-                    <form action={removeCommentAction}>
-                      <input type="hidden" name="commentId" value={comment.id} />
-                      <input type="hidden" name="back" value={back} />
-                      <button type="submit" className="link small-link">Remove</button>
-                    </form>
-                  )}
+                  {comment.canRemove && <RemoveCommentButton commentId={comment.id} back={back} action={removeCommentAction} />}
                 </span>
               </span>
-            </li>
+            </CommentRow>
           ))}
         </ul>
       )}

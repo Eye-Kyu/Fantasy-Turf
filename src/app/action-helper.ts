@@ -13,6 +13,7 @@ import {
   ViolationExistsError,
 } from "@/server/errors";
 import { revalidatePath } from "next/cache";
+import { STAY_FIELD, wantsStay } from "@/lib/forms";
 
 /** The URL error code for an error a service throws on purpose, or null for anything else. */
 function errorCode(error: unknown): string | null {
@@ -35,6 +36,7 @@ function errorCode(error: unknown): string | null {
 function formToObject(formData: FormData): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of formData) {
+    if (key === STAY_FIELD) continue;
     const existing = result[key];
     if (existing === undefined) result[key] = value;
     else result[key] = Array.isArray(existing) ? [...existing, value] : [existing, value];
@@ -70,5 +72,6 @@ export async function runFormAction<T>(
     throw error;
   }
   revalidatePath(page!);
+  if (wantsStay(formData)) return;
   redirect(`${page}?saved=${options.notice}${anchor}`);
 }

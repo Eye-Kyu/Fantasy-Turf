@@ -16,6 +16,7 @@ import { GameweekNav, Notices } from "../../components";
 import { siteUrl } from "../../site-url";
 import { CopyButton } from "./teams/copy-button";
 import { attendanceAction, markAllHereAction, rsvpAction } from "../actions";
+import { AttendedToggle, RsvpButtons } from "../../instant";
 import { GameweekRecapCard, PlayerOfWeekVote, VOTE_NOTICES } from "./social";
 
 const RSVP_LABEL = { GOING: "Going", NOT_GOING: "Not going", NO_RESPONSE: "No response" } as const;
@@ -107,19 +108,10 @@ export default async function GameweekPage({
       {user.playerId && (
         <section className="card">
           <h2><Hand aria-hidden="true" />Are you playing?</h2>
-          <p className="muted">Your answer: <strong>{RSVP_LABEL[mine]}</strong></p>
           {open ? (
-            <div className="row-actions">
-              {(["GOING", "NOT_GOING"] as const).map((status) => (
-                <form key={status} action={rsvpAction}>
-                  <input type="hidden" name="gameweekId" value={id} />
-                  <input type="hidden" name="status" value={status} />
-                  <button type="submit" className={mine === status ? "" : "ghost"}>{RSVP_LABEL[status]}</button>
-                </form>
-              ))}
-            </div>
+            <RsvpButtons gameweekId={id} status={mine} action={rsvpAction} />
           ) : (
-            <p className="muted">Need to change it? Ask an organizer.</p>
+            <p className="muted">Your answer: <strong>{RSVP_LABEL[mine]}</strong>. Need to change it? Ask an organizer.</p>
           )}
         </section>
       )}
@@ -143,22 +135,8 @@ export default async function GameweekPage({
               </span>
               {isOrganizer && (
                 <span className="row-actions">
-                  {(["GOING", "NOT_GOING"] as const).map((status) => (
-                    <form key={status} action={rsvpAction}>
-                      <input type="hidden" name="gameweekId" value={id} />
-                      <input type="hidden" name="playerId" value={player.playerId} />
-                      <input type="hidden" name="status" value={status} />
-                      <button type="submit" className={`small ${player.rsvp === status ? "" : "ghost"}`}>{RSVP_LABEL[status]}</button>
-                    </form>
-                  ))}
-                  <form action={attendanceAction}>
-                    <input type="hidden" name="gameweekId" value={id} />
-                    <input type="hidden" name="playerId" value={player.playerId} />
-                    <input type="hidden" name="attended" value={String(!player.attended)} />
-                    <button type="submit" className={`small ${player.attended ? "" : "ghost"}`}>
-                      {player.attended ? <><CircleCheck aria-hidden="true" />Here</> : "Mark here"}
-                    </button>
-                  </form>
+                  <RsvpButtons gameweekId={id} playerId={player.playerId} status={player.rsvp} action={rsvpAction} small labels={false} />
+                  <AttendedToggle gameweekId={id} playerId={player.playerId} attended={player.attended} action={attendanceAction} />
                 </span>
               )}
             </li>

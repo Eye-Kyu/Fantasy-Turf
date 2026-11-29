@@ -3,6 +3,7 @@
 import { useOptimistic } from "react";
 import type { Reaction, SocialTargetType } from "@/lib/domain";
 import { REACTION_EMOJI } from "@/lib/social";
+import { StayField } from "../instant";
 
 interface ReactionCount {
   reaction: Reaction;
@@ -43,6 +44,7 @@ export function ReactionBar({ targetType, targetId, back, reactions, action, com
           <input type="hidden" name="targetId" value={targetId} />
           <input type="hidden" name="reaction" value={reaction} />
           <input type="hidden" name="back" value={back} />
+          <StayField />
           <button type="submit" className={`reaction${mine ? " mine" : ""}`} aria-pressed={mine} aria-label={`${REACTION_EMOJI[reaction].label}, ${count}`}>
             <span aria-hidden="true">{REACTION_EMOJI[reaction].emoji}</span>
             {count > 0 && <span className="reaction-count">{count}</span>}
