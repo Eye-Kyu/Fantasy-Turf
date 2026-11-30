@@ -1,7 +1,9 @@
-import { boolean, integer, numeric, pgTable, primaryKey, unique, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, check, integer, numeric, pgTable, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core";
+import { DEFAULT_KIT, SQUAD_NAME } from "../../lib/constants";
 import { createdAt, id } from "./columns";
 import { gameweeks, seasons } from "./calendar";
-import { fantasyChip, lineupSlot } from "./enums";
+import { fantasyChip, kitPattern, lineupSlot } from "./enums";
 import { players, users } from "./people";
 
 // A manager's persistent roster for one season.
@@ -19,10 +21,24 @@ export const fantasySquads = pgTable(
     // a transfer sells at the current price and buys at the current price, so price
     // moves become spendable money only when a player is sold.
     bank: numeric({ precision: 5, scale: 1 }).notNull(),
+    // The squad's name and kit, chosen by the manager (FPL-style). Migration 0024 named
+    // existing squads after their manager.
+    name: text().notNull(),
+    kitPattern: kitPattern().notNull().default(DEFAULT_KIT.pattern),
+    kitPrimary: text().notNull().default(DEFAULT_KIT.primary),
+    kitSecondary: text().notNull().default(DEFAULT_KIT.secondary),
     // A squad never scores gameweeks that locked before it existed.
     createdAt: createdAt(),
   },
-  (t) => [unique().on(t.userId, t.seasonId)],
+  (t) => [
+    unique().on(t.userId, t.seasonId),
+    check(
+      "fantasy_squads_name_length",
+      sql`char_length(${t.name}) BETWEEN ${sql.raw(String(SQUAD_NAME.MIN))} AND ${sql.raw(String(SQUAD_NAME.MAX))}`,
+    ),
+    check("fantasy_squads_kit_primary_hex", sql`${t.kitPrimary} ~ '^#[0-9a-f]{6}$'`),
+    check("fantasy_squads_kit_secondary_hex", sql`${t.kitSecondary} ~ '^#[0-9a-f]{6}$'`),
+  ],
 );
 
 // Current roster membership (SQUAD.SIZE players; fewer while an old squad fills up). Starter/bench/captain live on the

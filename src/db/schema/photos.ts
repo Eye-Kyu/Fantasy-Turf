@@ -1,4 +1,5 @@
-import { index, integer, pgTable, primaryKey, text, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, index, integer, pgTable, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { gameweeks } from "./calendar";
 import { bytea, createdAt, id, timestamptz } from "./columns";
 import { players, users } from "./people";
@@ -21,11 +22,18 @@ export const gameweekPhotos = pgTable(
     width: integer().notNull(),
     height: integer().notNull(),
     caption: text(),
+    // The gameweek's group photo, picked by an organizer: shown at the top of the gameweek
+    // and behind its results. At most one per gameweek (partial unique index).
+    isGroupPhoto: boolean().notNull().default(false),
     createdAt: createdAt(),
     removedAt: timestamptz(),
     removedById: uuid().references(() => users.id),
   },
-  (t) => [index().on(t.gameweekId, t.createdAt), index().on(t.createdAt)],
+  (t) => [
+    index().on(t.gameweekId, t.createdAt),
+    index().on(t.createdAt),
+    uniqueIndex("gameweek_photos_one_group_photo").on(t.gameweekId).where(sql`${t.isGroupPhoto}`),
+  ],
 );
 
 /** Who is in a photo. */

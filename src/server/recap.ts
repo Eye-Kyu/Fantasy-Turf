@@ -70,6 +70,6 @@ export async function getGameweekRecap(db: DbExecutor, gameweekId: string, now =
     topPoints: top(rows, (r) => r.total),
     playerOfWeek: votes ? { names: votes.playerIds.map((id) => nameOf.get(id) ?? "?").sort(), value: votes.votes } : null,
     bestFantasy: final ? await bestFantasySquads(db, gameweek.seasonId, gameweekId) : null,
-    finePoints: rows.reduce((sum, r) => sum + r.finePoints + r.dropoutPoints, 0),
+    finePoints: rows.reduce((sum, r) => sum + r.finePoints + r.dropoutPoints + r.noRsvpPoints, 0),
   };
 }

@@ -77,7 +77,9 @@ export async function runFormAction<T>(
   }
   // Whatever the change notified people about goes to their phones once the response is sent.
   after(() => runPushWork().catch((error) => console.error("Push delivery failed", error)));
-  revalidatePath(page!.split("?")[0]!);
+  // Points, tables and the points strip in the layout all derive from game-day data, so
+  // refresh every page rather than just this one (cheap at this group's size).
+  revalidatePath("/", "layout");
   if (wantsStay(formData)) return;
   redirect(`${page}${join}saved=${options.notice}${anchor}`);
 }

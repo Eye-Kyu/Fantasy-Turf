@@ -29,7 +29,29 @@ export type ScoringOp =
       relatedClientId: string | null;
       occurredAt: string;
     }
-  | { kind: "void"; clientId: string };
+  | { kind: "void"; clientId: string }
+  /** A fine from the scoring screen (organizers only); points come from the catalog on the server. */
+  | {
+      kind: "fine";
+      clientId: string;
+      playerId: string;
+      violationTypeId: string;
+      /** Display only, so the phone can show the fine before it syncs. */
+      violation: string;
+      points: number;
+      occurredAt: string;
+    }
+  | { kind: "unfine"; clientId: string };
+
+/** A fine on a match as the scoring screen shows it (live or voided). */
+export interface FineView {
+  clientId: string;
+  playerId: string;
+  violation: string;
+  points: number;
+  voided: boolean;
+  occurredAt: string; // ISO timestamp
+}
 
 /** Goals per team, ignoring voided events. Every team appears, even with 0. */
 export function tallyScore(events: readonly EventView[], teamIds: readonly string[]): Record<string, number> {
@@ -52,13 +74,27 @@ export function applyOps(base: readonly EventView[], ops: readonly ScoringOp[]):
       if (events.some((event) => event.clientId === op.clientId)) continue;
       const { kind: _kind, ...event } = op;
       events.push({ ...event, voided: false });
-    } else {
+    } else if (op.kind === "void") {
       for (const event of events) {
         if (event.clientId === op.clientId || event.relatedClientId === op.clientId) event.voided = true;
       }
     }
   }
   return events;
+}
+
+/** Applies queued fine operations to the fines last seen from the server, like applyOps. */
+export function applyFineOps(base: readonly FineView[], ops: readonly ScoringOp[]): FineView[] {
+  const fines = base.map((fine) => ({ ...fine }));
+  for (const op of ops) {
+    if (op.kind === "fine") {
+      if (fines.some((fine) => fine.clientId === op.clientId)) continue;
+      fines.push({ clientId: op.clientId, playerId: op.playerId, violation: op.violation, points: op.points, voided: false, occurredAt: op.occurredAt });
+    } else if (op.kind === "unfine") {
+      for (const fine of fines) if (fine.clientId === op.clientId) fine.voided = true;
+    }
+  }
+  return fines;
 }
 
 /** The most recent event that has not been voided: the one "Undo" removes. */
@@ -73,10 +109,11 @@ export function lastUndoable(events: readonly EventView[]): EventView | null {
 /**
  * Combines two views of the same match's events (e.g. an older cached page and the last
  * response from the server). Events are only ever added or voided, never un-voided, so
- * the union with "voided if either says so" is always the newer truth.
+ * the union with "voided if either says so" is always the newer truth. Fines follow the
+ * same rule.
  */
-export function mergeEvents(a: readonly EventView[], b: readonly EventView[]): EventView[] {
-  const byId = new Map<string, EventView>();
+export function mergeEvents<T extends { clientId: string; voided: boolean; occurredAt: string }>(a: readonly T[], b: readonly T[]): T[] {
+  const byId = new Map<string, T>();
   for (const event of [...a, ...b]) {
     const known = byId.get(event.clientId);
     byId.set(event.clientId, known ? { ...known, voided: known.voided || event.voided } : { ...event });

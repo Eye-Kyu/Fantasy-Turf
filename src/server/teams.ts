@@ -5,9 +5,10 @@
  * only players who RSVP'd Going are picked, and that no team goes over the gameweek's
  * format (playersPerSide). A team under it is allowed: people drop out.
  */
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import { attendances, gameDayTeamPlayers, gameDayTeams, gameweeks, matches, players } from "@/db/schema";
+import { GOING_STATUSES } from "@/lib/domain";
 import { areTeamsLocked } from "@/lib/gameweek";
 import { type Actor, assertCan } from "./actor";
 import { deleteTalkFor } from "./talk";
@@ -96,7 +97,7 @@ export async function assignPlayer(
       and(
         eq(attendances.gameweekId, match.gameweekId),
         eq(attendances.playerId, input.playerId),
-        eq(attendances.rsvp, "GOING"),
+        inArray(attendances.rsvp, [...GOING_STATUSES]),
       ),
     );
   if (!going) throw new PlayerNotGoingError();
@@ -227,10 +228,10 @@ export async function getGameweekTeams(db: DbExecutor, gameweekId: string) {
     .where(eq(matches.gameweekId, gameweekId))
     .orderBy(asc(players.displayName));
   const goingRows = await db
-    .select({ playerId: players.id, displayName: players.displayName, rating: players.rating })
+    .select({ playerId: players.id, displayName: players.displayName, rating: players.rating, late: sql<boolean>`${attendances.rsvp} = 'GOING_LATE'` })
     .from(attendances)
     .innerJoin(players, eq(players.id, attendances.playerId))
-    .where(and(eq(attendances.gameweekId, gameweekId), eq(attendances.rsvp, "GOING")))
+    .where(and(eq(attendances.gameweekId, gameweekId), inArray(attendances.rsvp, [...GOING_STATUSES])))
     .orderBy(asc(players.displayName));
 
   return matchRows.map((match) => {

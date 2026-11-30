@@ -39,8 +39,8 @@ export async function rsvpAction(formData: FormData): Promise<void> {
   }
   // An instant button already shows the answer: refresh in place.
   if (wantsStay(formData)) {
-    revalidatePath("/");
-    revalidatePath(`/gameweeks/${gameweekId}`);
+    // The whole layout: answering lifts the match-day RSVP gate on whatever page it covered.
+    revalidatePath("/", "layout");
     return;
   }
   // Answered from the home screen's next-match card: stay on the home screen.

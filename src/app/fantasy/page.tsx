@@ -1,9 +1,9 @@
 import Link from "next/link";
 import {
-  Armchair, ArrowLeftRight, TrendingUp, Check, Clock, Crown, History, ListOrdered, Plus, Repeat, Shirt, Sparkles, UserPlus, X, Zap, type LucideIcon,
+  Armchair, ArrowLeftRight, ChevronLeft, ChevronRight, TrendingUp, Check, Clock, Crown, History, ListOrdered, Plus, Repeat, Shirt, Sparkles, UserPlus, X, Zap, type LucideIcon,
 } from "lucide-react";
 import { getDb } from "@/db/client";
-import { CAPTAIN_MULTIPLIER, FANTASY_BUDGET, PLAYERS_PER_SIDE, SQUAD, TRIPLE_CAPTAIN_MULTIPLIER } from "@/lib/constants";
+import { CAPTAIN_MULTIPLIER, FANTASY_BUDGET, PLAYERS_PER_SIDE, SQUAD, SQUAD_NAME, TRIPLE_CAPTAIN_MULTIPLIER } from "@/lib/constants";
 import { CHIPS, type Chip } from "@/lib/domain";
 import { CHIP_INFO, captainHindsight } from "@/lib/fantasy";
 import { teamsLockAt } from "@/lib/gameweek";
@@ -11,9 +11,12 @@ import { formatCountdown, formatKickoff } from "@/lib/time";
 import { getChipState, type ChipState } from "@/server/chips";
 import { requireUser } from "@/server/current-user";
 import { getCurrentSeason, getLineupForDisplay, getOpenGameweek, getSquad, hasTransferFor, listMarket } from "@/server/fantasy";
-import { getFantasyLeaderboard, getSquadScores } from "@/server/fantasy-points";
+import { type GameweekFantasyStats, getFantasyLeaderboard, getGameweekFantasyStats, getSquadScores } from "@/server/fantasy-points";
 import { getPriceMoves, getRecentForm } from "@/server/form";
-import { FormBars, Notices, SubTabs } from "../components";
+import { getGameweekPoints } from "@/server/points";
+import { FormBars, Notices, PointsBadge, SubTabs } from "../components";
+import { LineupPitch } from "./lineup-pitch";
+import { KitEditor } from "./kit-editor";
 import { LineupEditor } from "./lineup-editor";
 import { DuelsCard, LeaguesCard } from "./rivals";
 import { listMyDuels } from "@/server/duels";
@@ -21,7 +24,7 @@ import { listMyLeagues } from "@/server/leagues";
 import { LiveRefresh } from "../live-refresh";
 import { CountUp } from "../count-up";
 import {
-  addPlayerAction, cancelChipAction, createSquadAction, freeHitSwapAction, playChipAction, setLineupAction, transferAction,
+  addPlayerAction, cancelChipAction, createSquadAction, freeHitSwapAction, playChipAction, setLineupAction, squadIdentityAction, transferAction,
 } from "./actions";
 
 const money = (value: number) => `${value.toFixed(1)}M`;
@@ -32,16 +35,15 @@ type MarketPlayer = Awaited<ReturnType<typeof listMarket>>[number];
 
 /** The fantasy page's three views. */
 const TABS = [
-  { key: "team", label: "Team", Icon: Shirt },
-  { key: "transfers", label: "Transfers", Icon: ArrowLeftRight },
   { key: "points", label: "Points", Icon: ListOrdered },
+  { key: "team", label: "Pick Team", Icon: Shirt },
+  { key: "transfers", label: "Transfers", Icon: ArrowLeftRight },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
-export default async function FantasyPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; tab?: string }> }) {
+export default async function FantasyPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; tab?: string; gw?: string }> }) {
   const user = await requireUser();
-  const { error, saved, tab: tabParam } = await searchParams;
-  const tab: Tab = TABS.some((t) => t.key === tabParam) ? (tabParam as Tab) : "team";
+  const { error, saved, tab: tabParam, gw } = await searchParams;
   const db = getDb();
   const season = await getCurrentSeason(db);
   if (!season) {
@@ -70,6 +72,9 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
         <Notices error={error} saved={saved} />
         <form action={createSquadAction} className="stack">
           <input type="hidden" name="seasonId" value={season.id} />
+          <label>Squad name
+            <input name="name" required minLength={SQUAD_NAME.MIN} maxLength={SQUAD_NAME.MAX} placeholder="Kibra Galacticos" />
+          </label>
           <ul className="market">
             {market.map((p) => (
               <li key={p.id}>
@@ -104,6 +109,20 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
   const latest = scores.filter((s) => s.final).at(-1);
   // A gameweek under way (kicked off, not locked yet): its points so far, refreshed live.
   const live = scores.find((s) => !s.final && s.kickoffAt.getTime() <= Date.now());
+  // Points come first once a gameweek is under way; before that, picking the team does.
+  const tab: Tab = TABS.some((t) => t.key === tabParam) ? (tabParam as Tab) : live ? "points" : "team";
+  // The Points tab steps through every gameweek that has kicked off (?gw=), newest by default.
+  const played = scores.filter((s) => s.final || s.kickoffAt.getTime() <= Date.now());
+  const viewed = played.find((s) => s.gameweekId === gw) ?? live ?? latest;
+  // On Pick Team every plate shows what that player earned last gameweek.
+  const lastPoints = tab === "team" && latest
+    ? {
+      gameweekId: latest.gameweekId,
+      gameweekNumber: latest.gameweekNumber,
+      points: Object.fromEntries((await getGameweekPoints(db, latest.gameweekId)).rows.map((r) => [r.playerId, r.total])),
+    }
+    : undefined;
+  const viewedStats = tab === "points" && viewed ? await getGameweekFantasyStats(db, viewed.gameweekId) : null;
   const byId = new Map(market.map((p) => [p.id, p]));
   const missing = SQUAD.SIZE - squad.players.length;
 
@@ -112,6 +131,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
   const lineupPlayers = lineup.map((e) => ({ entry: e, player: byId.get(e.playerId)! })).filter((x) => x.player);
   const starters = lineupPlayers.filter((x) => x.entry.slot === "STARTER");
   const bench = lineupPlayers.filter((x) => x.entry.slot === "BENCH").sort((a, b) => a.entry.benchOrder! - b.entry.benchOrder!);
+  const kit = { pattern: squad.kitPattern, primary: squad.kitPrimary, secondary: squad.kitSecondary };
   const captainId = lineup.find((e) => e.isCaptain)?.playerId;
   const captainTimes = chips.active === "TRIPLE_CAPTAIN" ? "triple" : "double";
   const countdown = open ? formatCountdown(teamsLockAt(open.kickoffAt), new Date()) : null;
@@ -122,7 +142,7 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
   return (
     <main>
       <section className="band">
-        <h1>My squad</h1>
+        <h1>{squad.name}</h1>
         <dl className="band-figures">
           {live && (
             <div className="live-figure"><dt><span className="status live pulse">Live</span> {live.gameweekName} so far</dt><dd className="lead"><CountUp value={live.total} /></dd></div>
@@ -135,12 +155,13 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
         </dl>
       </section>
       <SubTabs
-        items={TABS.map((t) => ({ href: t.key === "team" ? "/fantasy" : `/fantasy?tab=${t.key}`, label: t.label, Icon: t.Icon }))}
-        current={tab === "team" ? "/fantasy" : `/fantasy?tab=${tab}`}
+        items={TABS.map((t) => ({ href: `/fantasy?tab=${t.key}`, label: t.label, Icon: t.Icon }))}
+        current={`/fantasy?tab=${tab}`}
         label="Fantasy views"
         keepScroll
       />
       <Notices error={error} saved={saved} />
+      {tab === "team" && <KitEditor action={squadIdentityAction} seasonId={season.id} name={squad.name} kit={kit} />}
       {live && <LiveRefresh seconds={30} />}
 
       {open && tab !== "points" && (
@@ -167,6 +188,8 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
             captainTimes={captainTimes}
             benchBoost={chips.active === "BENCH_BOOST"}
             freeHit={freeHit}
+            kit={kit}
+            last={lastPoints}
           />
           <ChipsCard gameweekId={open.id} chips={chips} />
         </>
@@ -232,7 +255,14 @@ export default async function FantasyPage({ searchParams }: { searchParams: Prom
 
       {tab === "points" && (
         <div className="stack">
-          {latest ? <LatestPoints latest={latest} standing={standing} /> : <div className="empty"><p>Points appear once a gameweek is locked.</p></div>}
+          {viewed ? (
+            <>
+              <PointsHeader viewed={viewed} played={played} stats={viewedStats} mySquadId={squad.id} />
+              <LineupPitch score={viewed} kit={kit} />
+              <GameweekRecap score={viewed} standing={viewed === latest ? standing : undefined} />
+              {played.length > 1 && <GameweekHistory played={played} viewedId={viewed.gameweekId} />}
+            </>
+          ) : <div className="empty"><p>Points appear once your first gameweek kicks off.</p></div>}
           <DuelsCard duels={myDuels} />
           <LeaguesCard leagues={myLeagues} />
           <div className="row-links">
@@ -314,21 +344,54 @@ function FreeHitSwap({ gameweekId, out, candidates }: { gameweekId: string; out:
 
 type SquadScore = Awaited<ReturnType<typeof getSquadScores>>[number];
 
-const ROLE_NOTE = { starter: null, substitute: "Came on", unused: "Bench", boosted: "Bench Boost" } as const;
+const pointsHref = (gameweekId: string) => `/fantasy?tab=points&gw=${gameweekId}`;
 
 /**
- * The last locked gameweek, made personal: points, where that left you, your best player,
- * and what a different captain would have scored. Then the points player by player.
+ * FPL-style head of the Points tab: arrows to the gameweek before and after, the squad's
+ * fantasy total for the one shown, and the average and highest across every squad.
  */
-function LatestPoints({ latest, standing }: { latest: SquadScore; standing?: { rank: number; previousRank: number | null; of: number } }) {
-  const multiplier = latest.chip === "TRIPLE_CAPTAIN" ? TRIPLE_CAPTAIN_MULTIPLIER : CAPTAIN_MULTIPLIER;
-  const hindsight = captainHindsight(latest.players, multiplier);
-  const best = [...latest.players].filter((p) => p.role !== "unused").sort((a, b) => b.points - a.points)[0];
+function PointsHeader({ viewed, played, stats, mySquadId }: {
+  viewed: SquadScore; played: SquadScore[]; stats: GameweekFantasyStats | null; mySquadId: string;
+}) {
+  const i = played.findIndex((s) => s.gameweekId === viewed.gameweekId);
+  const before = played[i - 1];
+  const after = played[i + 1];
+  return (
+    <section className="points-head">
+      <nav className="gw-stepper" aria-label="Gameweeks">
+        {before
+          ? <Link href={pointsHref(before.gameweekId)} scroll={false} className="button ghost small" aria-label={`Previous: ${before.gameweekName}`}><ChevronLeft aria-hidden="true" /></Link>
+          : <span className="button ghost small" aria-disabled="true"><ChevronLeft aria-hidden="true" /></span>}
+        <h2>{viewed.gameweekName}{!viewed.final && <> <span className="status live pulse">Live</span></>}</h2>
+        {after
+          ? <Link href={pointsHref(after.gameweekId)} scroll={false} className="button ghost small" aria-label={`Next: ${after.gameweekName}`}><ChevronRight aria-hidden="true" /></Link>
+          : <span className="button ghost small" aria-disabled="true"><ChevronRight aria-hidden="true" /></span>}
+      </nav>
+      <dl className="points-figures">
+        <div><dt>Average</dt><dd>{stats?.average ?? "–"}</dd></div>
+        <div className="points-total"><dt>{viewed.final ? "Final points" : "Points so far"}</dt><dd><CountUp value={viewed.total} /></dd></div>
+        <div>
+          <dt>Highest</dt>
+          <dd>
+            {stats?.highest
+              ? stats.highest.squadId === mySquadId ? stats.highest.points : <Link href={`/fantasy/squads/${stats.highest.squadId}`}>{stats.highest.points}</Link>
+              : "–"}
+          </dd>
+        </div>
+      </dl>
+      {viewed.chip && <p className="points-chip"><span className={`chip-tag chip-${viewed.chip.toLowerCase()}`}>{CHIP_INFO[viewed.chip].name} played</span></p>}
+    </section>
+  );
+}
+
+/** The shown gameweek made personal: where it left you, your best player, and what a different captain would have scored. */
+function GameweekRecap({ score, standing }: { score: SquadScore; standing?: { rank: number; previousRank: number | null; of: number } }) {
+  const multiplier = score.chip === "TRIPLE_CAPTAIN" ? TRIPLE_CAPTAIN_MULTIPLIER : CAPTAIN_MULTIPLIER;
+  const hindsight = captainHindsight(score.players, multiplier);
+  const best = [...score.players].filter((p) => p.role !== "unused").sort((a, b) => b.points - a.points)[0];
   const moved = standing?.previousRank ? standing.previousRank - standing.rank : 0;
   return (
     <section className="card">
-      <h2>{latest.gameweekName}: {latest.total} points</h2>
-      {latest.chip && <p><span className={`chip-tag chip-${latest.chip.toLowerCase()}`}>{CHIP_INFO[latest.chip].name} played</span></p>}
       <dl className="recap">
         {standing && (
           <div>
@@ -340,27 +403,39 @@ function LatestPoints({ latest, standing }: { latest: SquadScore; standing?: { r
           </div>
         )}
         {best && best.points > 0 && <div><dt>Best player</dt><dd className="honour">{best.displayName}, {best.points} pts</dd></div>}
-        <div>
-          <dt>Captain</dt>
-          <dd>
-            {hindsight.missed > 0 && hindsight.bestPlayerId
-              ? <>Captaining {latest.players.find((p) => p.playerId === hindsight.bestPlayerId)?.displayName} would have added <span className="loss">{hindsight.missed}</span></>
-              : "You picked the right captain."}
-          </dd>
-        </div>
+        {score.final && (
+          <div>
+            <dt>Captain</dt>
+            <dd>
+              {hindsight.missed > 0 && hindsight.bestPlayerId
+                ? <>Captaining {score.players.find((p) => p.playerId === hindsight.bestPlayerId)?.displayName} would have added <span className="loss">{hindsight.missed}</span></>
+                : "You picked the right captain."}
+            </dd>
+          </div>
+        )}
       </dl>
+      <p className="meta">Tap a shirt to see how that player&rsquo;s matchday points became your fantasy points.</p>
+    </section>
+  );
+}
+
+/** Every gameweek the squad has played, newest first; each opens on the pitch above. */
+function GameweekHistory({ played, viewedId }: { played: SquadScore[]; viewedId: string }) {
+  return (
+    <details className="card">
+      <summary><h2><History aria-hidden="true" />Your gameweeks</h2><span className="meta">{played.length}</span></summary>
       <ul className="plain">
-        {latest.players.map((p) => (
-          <li key={p.playerId}>
-            <span className="row-main">
-              <span className="row-title">{p.displayName}{p.captain ? " (C)" : ""}</span>
-              {ROLE_NOTE[p.role] && <span className="meta">{ROLE_NOTE[p.role]}</span>}
-            </span>
-            <span className="row-figure">{p.points}</span>
+        {[...played].reverse().map((s) => (
+          <li key={s.gameweekId}>
+            <Link href={pointsHref(s.gameweekId)} scroll={false} className="row-main" aria-current={s.gameweekId === viewedId ? "page" : undefined}>
+              <span className="row-title">{s.gameweekName}</span>
+              <span className="meta">{s.final ? "Final" : "Live"}{s.chip ? ` · ${CHIP_INFO[s.chip].name}` : ""}</span>
+            </Link>
+            <PointsBadge kind="fantasy" value={s.total} />
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   );
 }
 

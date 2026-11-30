@@ -3,7 +3,7 @@ import type { DbExecutor } from "@/db/client";
 import { fines, seasons, violationTypes } from "@/db/schema";
 import { confirmAttendance } from "./calendar";
 import { goalInput, playTime, setupMatch as setup, uuid } from "./match-test-utils";
-import { getGameweekPoints, getSeasonTotals } from "./points";
+import { getGameweekPoints, getMatchScoreSheet, getSeasonTotals } from "./points";
 import { lockGameweek, reconcileMatch, recordEvent, voidEvent } from "./scoring";
 import { withRollback } from "./test-utils";
 
@@ -109,5 +109,34 @@ describe("season totals", () => {
       const [season] = await db.select().from(seasons);
       const totals = await getSeasonTotals(db, season!.id);
       expect(totals.find((t) => t.playerId === s.a1.playerId)).toMatchObject({ goals: 1, total: 2 + D, matchesPlayed: 1 });
+    }));
+});
+
+describe("match score sheet", () => {
+  it("lists every player per team with their events, this match's fines by name and their points", () =>
+    withRollback(async (db) => {
+      const s = await setup(db);
+      await markHere(db, s, [s.a1, s.a2, s.b1]); // b2 never turned up
+      await recordEvent(db, s.scorer.actor, goalInput(s.matchId, s.a1.playerId), playTime);
+      const [violation] = await db.insert(violationTypes).values({ name: `Dissent ${uuid()}`, defaultPoints: 1 }).returning({ id: violationTypes.id, name: violationTypes.name });
+      const base = { gameweekId: s.gameweek.id, violationTypeId: violation!.id, issuedById: s.organizer.actor.userId };
+      await db.insert(fines).values([
+        { ...base, playerId: s.a1.playerId, matchId: s.matchId, points: 1 },
+        { ...base, playerId: s.a1.playerId, matchId: s.matchId, points: 2, voidedAt: new Date() },
+        { ...base, playerId: s.a2.playerId, points: 3 }, // gameweek-wide, not on this sheet
+      ]);
+
+      const sheet = await getMatchScoreSheet(db, s.matchId);
+      const a = sheet.find((t) => t.teamId === s.teamA)!.rows;
+      const b = sheet.find((t) => t.teamId === s.teamB)!.rows;
+      expect(a.find((r) => r.playerId === s.a1.playerId)).toMatchObject({
+        played: true, goals: 1, fines: [{ violation: violation!.name, points: 1 }], total: 2 + D - 1,
+      });
+      expect(a.find((r) => r.playerId === s.a2.playerId)).toMatchObject({ played: true, fines: [], total: D });
+      expect(b.find((r) => r.playerId === s.b2.playerId)).toMatchObject({ played: false, dropoutPoints: 0, total: 0 });
+
+      await reconcileMatch(db, s.organizer.actor, s.matchId, playTime);
+      const after = (await getMatchScoreSheet(db, s.matchId)).find((t) => t.teamId === s.teamB)!.rows;
+      expect(after.find((r) => r.playerId === s.b2.playerId)).toMatchObject({ played: false, dropoutPoints: 7, total: -7 });
     }));
 });

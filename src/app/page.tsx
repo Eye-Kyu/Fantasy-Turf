@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LogIn, Newspaper, Shirt as ShirtIcon, Trophy, UserPlus } from "lucide-react";
 import { getDb } from "@/db/client";
 import { SOCIAL } from "@/lib/constants";
+import { isGoing } from "@/lib/domain";
 import { feedItemKey } from "@/lib/feed";
 import { homePhase, pickHomeGameweek } from "@/lib/gameweek";
 import { votePhase } from "@/lib/social";
@@ -10,6 +11,7 @@ import { getCurrentUser, toActor } from "@/server/current-user";
 import { getFantasyLeaderboard } from "@/server/fantasy-points";
 import { getFeed } from "@/server/feed";
 import { getGameweekRecap } from "@/server/recap";
+import { getGroupPhotoId } from "@/server/photos";
 import { runPushWorkOccasionally } from "@/server/push-runner";
 import { after } from "next/server";
 import { InstallButton } from "./app-shell";
@@ -62,10 +64,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const current = pickHomeGameweek(weeks, now, SOCIAL.VOTE_WINDOW_HOURS);
   const phase = current ? homePhase(current, now) : null;
   const going = current
-    ? (await listAttendance(db, current.id)).filter((p) => p.rsvp === "GOING").map((p) => ({ playerId: p.playerId, name: p.displayName }))
+    ? (await listAttendance(db, current.id)).filter((p) => isGoing(p.rsvp)).map((p) => ({ playerId: p.playerId, name: p.displayName }))
     : [];
   const rsvp = current && user.playerId ? await getOwnRsvp(db, user.userId, current.id) : null;
   const recap = current && (phase === "live" || phase === "after") ? await getGameweekRecap(db, current.id, now) : null;
+  const groupPhotoId = recap && current ? await getGroupPhotoId(db, current.id) : null;
   const voteOpen = current ? votePhase(current.kickoffAt, now) === "open" : false;
   // Your fantasy standing, in one line: what the home screen is for between game days.
   const standings = season ? await getFantasyLeaderboard(db, season.id) : [];
@@ -93,7 +96,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <InstallButton />
           </div>
           {current && phase ? (
-            <GameDayCard gameweek={current} phase={phase} now={now} rsvp={rsvp} going={going} recap={recap} voteOpen={voteOpen} />
+            <GameDayCard gameweek={current} phase={phase} now={now} rsvp={rsvp} going={going} recap={recap} voteOpen={voteOpen} photoId={groupPhotoId} />
           ) : (
             <div className="empty"><p>No game day is planned yet. {season ? "" : "The season starts soon."}</p></div>
           )}

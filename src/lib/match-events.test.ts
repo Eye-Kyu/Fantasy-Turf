@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type EventView, type ScoringOp, applyOps, lastUndoable, mergeEvents, tallyScore } from "./match-events";
+import { type EventView, type FineView, type ScoringOp, applyFineOps, applyOps, lastUndoable, mergeEvents, tallyScore } from "./match-events";
 
 const goal = (clientId: string, teamId: string, at = "2026-11-28T14:00:00Z"): EventView => ({
   clientId, type: "GOAL", teamId, playerId: "p", relatedClientId: null, voided: false, occurredAt: at,
@@ -66,5 +66,24 @@ describe("mergeEvents", () => {
     const merged = mergeEvents(stale, fresh);
     expect(merged.map((e) => [e.clientId, e.voided])).toEqual([["g1", true], ["g2", false]]);
     expect(mergeEvents(fresh, stale)).toEqual(merged);
+  });
+});
+
+describe("applyFineOps", () => {
+  const fineOp = (clientId: string, points = 2): ScoringOp => ({
+    kind: "fine", clientId, playerId: "p", violationTypeId: "v", violation: "Dissent", points, occurredAt: "2026-11-28T14:05:00Z",
+  });
+
+  it("adds queued fines once and voids removed ones, ignoring event ops", () => {
+    const base: FineView[] = [{ clientId: "f0", playerId: "p", violation: "Late arrival", points: 1, voided: false, occurredAt: "2026-11-28T13:00:00Z" }];
+    const ops: ScoringOp[] = [fineOp("f1"), fineOp("f1"), { kind: "unfine", clientId: "f0" }, { kind: "void", clientId: "f1" }];
+    const fines = applyFineOps(base, ops);
+    expect(fines.map((f) => [f.clientId, f.voided])).toEqual([["f0", true], ["f1", false]]);
+    expect(base[0]!.voided).toBe(false);
+  });
+
+  it("merges like events: a removal seen by either copy wins", () => {
+    const a: FineView = { clientId: "f1", playerId: "p", violation: "Dissent", points: 1, voided: false, occurredAt: "2026-11-28T14:00:00Z" };
+    expect(mergeEvents([a], [{ ...a, voided: true }])[0]!.voided).toBe(true);
   });
 });

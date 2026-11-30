@@ -4,9 +4,10 @@
  * out on a schedule. Notifications are written by `notify` as before; this only delivers
  * them. Nothing here changes points, ratings or bets.
  */
-import { and, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import { attendances, fantasySquads, gameDayTeamPlayers, gameDayTeams, gameweeks, matches, notifications, players, pushMutes, pushSubscriptions } from "@/db/schema";
+import { BONUS_POINTS } from "@/lib/constants";
 import { teamsLockAt } from "@/lib/gameweek";
 import { PUSH_GROUP_KEYS, type PushGroup, pushGroupOf } from "@/lib/notification-kinds";
 import { type PushMessage, type PushTarget, sendPush, type VapidKeys } from "@/lib/push";
@@ -125,10 +126,10 @@ export async function queueReminders(db: DbExecutor, now = new Date()): Promise<
     const page = `/gameweeks/${week.id}`;
 
     if (t >= lock - REMINDER_HOURS.RSVP_BEFORE_LOCK * HOUR && t < lock) {
-      const answered = db.select({ playerId: attendances.playerId }).from(attendances).where(and(eq(attendances.gameweekId, week.id), or(eq(attendances.rsvp, "GOING"), eq(attendances.rsvp, "NOT_GOING"))));
+      const answered = db.select({ playerId: attendances.playerId }).from(attendances).where(and(eq(attendances.gameweekId, week.id), ne(attendances.rsvp, "NO_RESPONSE")));
       const waiting = await db.select({ userId: players.userId }).from(players).where(sql`${players.id} not in ${answered}`);
       await notify(db, waiting.map((w) => w.userId), {
-        kind: "rsvp-reminder", text: `Gameweek ${week.number}: are you playing? RSVPs close in a few hours.`, href: page,
+        kind: "rsvp-reminder", text: `Gameweek ${week.number}: are you playing? RSVPs close in a few hours, and no answer costs ${-BONUS_POINTS.NO_RSVP} points.`, href: page,
         dedupe: (userId) => `rsvp:${week.id}:${userId}`,
       });
     }

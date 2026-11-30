@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { playerCardHref } from "@/lib/links";
 import { CalendarDays, CircleCheck, ClipboardCheck, CircleExclamationPoint, Gavel, ListOrdered, Target, Trophy, Users, type LucideIcon } from "lucide-react";
+import { useId } from "react";
 import { EVENT_POINTS, LOW_CONCEDE } from "@/lib/constants";
+import type { Kit } from "@/lib/domain";
+import type { ScoreSheetRow } from "@/server/points";
 import { errorMessage, noticeMessage } from "./messages";
 
 /** The error / confirmation banner for the `?error=` and `?saved=` URL codes. */
@@ -28,6 +31,7 @@ interface PointsRow {
   defencePoints: number;
   finePoints: number;
   dropoutPoints: number;
+  noRsvpPoints?: number;
   adjustmentPoints: number;
   total: number;
 }
@@ -38,7 +42,7 @@ interface PointsRow {
  * How a player's total is made, line by line, so nobody has to take a number on trust.
  * Lines that add nothing are left out.
  */
-function PointsExplained({ row }: { row: PointsRow }) {
+export function PointsExplained({ row }: { row: PointsRow }) {
   const defensive = (row.saves ?? 0) + (row.keyTackles ?? 0);
   const lines: [string, number][] = [
     [`Goals: ${row.goals} × ${EVENT_POINTS.GOAL}`, row.goals * EVENT_POINTS.GOAL],
@@ -48,6 +52,7 @@ function PointsExplained({ row }: { row: PointsRow }) {
     [`Conceded ${LOW_CONCEDE.MAX_CONCEDED} or fewer`, row.defencePoints],
     ["Fines", -row.finePoints],
     ["Late drop-out", -row.dropoutPoints],
+    ["No RSVP", -(row.noRsvpPoints ?? 0)],
     ["Organizer adjustments", row.adjustmentPoints],
   ];
   return (
@@ -61,35 +66,42 @@ function PointsExplained({ row }: { row: PointsRow }) {
 }
 const signed = (points: number) => (points > 0 ? `+${points}` : points < 0 ? `−${-points}` : "0");
 
-/** Points table shared by the gameweek and season pages. */
-export function PointsTable({ rows }: { rows: PointsRow[] }) {
-  // Only season tables can carry adjustments; hide the column when there are none.
-  const adjusted = rows.some((row) => row.adjustmentPoints !== 0);
+/**
+ * Points table shared by the gameweek and season pages, kept simple: position, player and
+ * points. Tap a row to open the details (matches, goals, assists, bonuses, deductions) and
+ * the line-by-line sum.
+ */
+export function PointsTable({ rows, label = "Matchday points" }: { rows: PointsRow[]; label?: string }) {
+  if (rows.length === 0) return null;
   return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr><th title="Position">Pos</th><th>Player</th><th title="Matches played">MP</th><th title="Goals">G</th><th title="Assists">A</th><th title="Goal-difference bonus and man of the match">Bonus</th><th title="Team conceded 2 or fewer">Def</th><th title="Fines and late drop-outs">Deductions</th>{adjusted && <th title="Points added or taken away by an organizer">Adj</th>}<th>Pts</th></tr>
-        </thead>
-        <tbody>
-          {rows.map((row, i) => (
-            <tr key={row.playerId}>
-              <Rank n={i + 1} />
-              <td className="wrap">
-                <details className="explain">
-                  <summary><Avatar playerId={row.playerId} name={row.displayName} size="xs" />{row.displayName}</summary>
-                  <PointsExplained row={row} />
-                  <Link href={playerCardHref(row.playerId)} scroll={false}>Profile</Link>
-                </details>
-              </td>
-              <td>{row.matchesPlayed}</td><td>{row.goals}</td><td>{row.assists}</td>
-              <td className={row.bonusPoints > 0 ? "gain" : undefined}>{row.bonusPoints}</td><td className={row.defencePoints > 0 ? "gain" : undefined}>{row.defencePoints}</td><td className={row.finePoints + row.dropoutPoints > 0 ? "loss" : undefined} title={row.dropoutPoints > 0 ? `includes ${row.dropoutPoints} for a late drop-out` : undefined}>{row.finePoints + row.dropoutPoints > 0 ? `−${row.finePoints + row.dropoutPoints}` : 0}</td>
-              {adjusted && <td className={row.adjustmentPoints > 0 ? "gain" : row.adjustmentPoints < 0 ? "loss" : undefined}>{signed(row.adjustmentPoints)}</td>}
-              <td className="total">{row.total}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="ptable" role="list" aria-label={label}>
+      <div className="ptable-head" aria-hidden="true"><span>Pos</span><span>Player</span><span>Pts</span></div>
+      {rows.map((row, i) => {
+        const deductions = row.finePoints + row.dropoutPoints + (row.noRsvpPoints ?? 0);
+        return (
+          <details key={row.playerId} className="ptable-row" role="listitem">
+            <summary>
+              <RankMark n={i + 1} />
+              <span className="ptable-name"><Avatar playerId={row.playerId} name={row.displayName} size="xs" />{row.displayName}</span>
+              <span className="ptable-pts"><PointsBadge kind="matchday" value={row.total} /></span>
+            </summary>
+            <div className="ptable-body">
+              <dl className="stat-grid">
+                <div><dt>Played</dt><dd>{row.matchesPlayed}</dd></div>
+                <div><dt>Goals</dt><dd>{row.goals}</dd></div>
+                <div><dt>Assists</dt><dd>{row.assists}</dd></div>
+                <div><dt>Saves + tackles</dt><dd>{(row.saves ?? 0) + (row.keyTackles ?? 0)}</dd></div>
+                <div><dt>Bonus</dt><dd className={row.bonusPoints > 0 ? "gain" : undefined}>{row.bonusPoints}</dd></div>
+                <div><dt>Defence</dt><dd className={row.defencePoints > 0 ? "gain" : undefined}>{row.defencePoints}</dd></div>
+                <div><dt>Deductions</dt><dd className={deductions > 0 ? "loss" : undefined}>{deductions > 0 ? `−${deductions}` : 0}</dd></div>
+                {row.adjustmentPoints !== 0 && <div><dt>Adjusted</dt><dd className={row.adjustmentPoints > 0 ? "gain" : "loss"}>{signed(row.adjustmentPoints)}</dd></div>}
+              </dl>
+              <PointsExplained row={row} />
+              <Link href={playerCardHref(row.playerId)} scroll={false}>Profile</Link>
+            </div>
+          </details>
+        );
+      })}
     </div>
   );
 }
@@ -306,16 +318,21 @@ export function FormBars({ points, gameweeks }: { points: number[]; gameweeks: n
 
 /** A table's position cell; the top three wear gold, silver and bronze. */
 export function Rank({ n, previous }: { n: number; previous?: number | null }) {
+  return <td className="rank"><RankMark n={n} previous={previous} /></td>;
+}
+
+/** A position with its medal and up/down arrow, for tables built from rows rather than cells. */
+export function RankMark({ n, previous }: { n: number; previous?: number | null }) {
   const moved = previous ? previous - n : 0;
   return (
-    <td className="rank">
+    <span className="rank">
       {n <= 3 ? <span className={`medal medal-${n}`}>{n}</span> : n}
       {moved !== 0 && (
         <span className={`rank-move ${moved > 0 ? "gain" : "loss"}`} title={`${moved > 0 ? "Up" : "Down"} ${Math.abs(moved)} since last gameweek`}>
           {moved > 0 ? "▲" : "▼"}<span className="visually-hidden">{moved > 0 ? " up " : " down "}{Math.abs(moved)}</span>
         </span>
       )}
-    </td>
+    </span>
   );
 }
 
@@ -331,7 +348,14 @@ function ScorerLine({ scorers }: { scorers?: string[] }) {
 }
 
 /** The match score in a fixture band: home name, the two scores, away name, and who scored. */
-export function Scoreboard({ teams, score, scorers }: {
+/** Inline style that puts a gameweek photo behind a results block (see `.on-photo`). */
+export function photoBackground(photoId?: string | null): React.CSSProperties | undefined {
+  return photoId ? ({ "--photo": `url(/api/photos/${photoId})` } as React.CSSProperties) : undefined;
+}
+
+export function Scoreboard({ teams, score, scorers, photoId }: {
+  /** The gameweek's group photo, shown behind the score. */
+  photoId?: string | null;
   teams: { id: string; name: string }[];
   score: Record<string, number | undefined>;
   /** Goal scorers per team id, one entry per goal. */
@@ -340,7 +364,7 @@ export function Scoreboard({ teams, score, scorers }: {
   const [home, away] = teams;
   if (teams.length !== 2 || !home || !away) {
     return (
-      <section className="scoreboard" aria-label="Score">
+      <section className={`scoreboard${photoId ? " on-photo" : ""}`} style={photoBackground(photoId)} aria-label="Score">
         {teams.map((team, i) => (
           <div key={team.id}>
             <div className={`team-name ${kitClass(i)}`}>{team.name}</div>
@@ -351,7 +375,7 @@ export function Scoreboard({ teams, score, scorers }: {
     );
   }
   return (
-    <section className="scoreboard" aria-label={`Score: ${home.name} ${score[home.id] ?? 0}, ${away.name} ${score[away.id] ?? 0}`}>
+    <section className={`scoreboard${photoId ? " on-photo" : ""}`} style={photoBackground(photoId)} aria-label={`Score: ${home.name} ${score[home.id] ?? 0}, ${away.name} ${score[away.id] ?? 0}`}>
       <div className="side"><div className={`team-name ${kitClass(0)}`}>{home.name}</div><ScorerLine scorers={scorers?.[home.id]} /></div>
       <div aria-hidden="true">
         <div className="goals">{score[home.id] ?? 0}<span className="versus" />{score[away.id] ?? 0}</div>
@@ -361,7 +385,6 @@ export function Scoreboard({ teams, score, scorers }: {
   );
 }
 
-/** A football shirt icon for the pitch view; decorative, the name plate carries the meaning. */
 /** Pitch rows for the starters: a 1-2-1 diamond for four, otherwise rows of up to three. */
 export function formation<T>(starters: T[]): T[][] {
   if (starters.length === 4) return [starters.slice(0, 1), starters.slice(1, 3), starters.slice(3)];
@@ -370,11 +393,116 @@ export function formation<T>(starters: T[]): T[][] {
   return rows;
 }
 
-export function Shirt() {
+const SHIRT_BODY = "M22 6h20l4 3 14 9-6 13-7-4v31H17V27l-7 4-6-13 14-9z";
+const SHIRT_COLLAR = "M25 6h14c0 4-3 7-7 7s-7-3-7-7z";
+
+/** The secondary-colour shapes for each kit pattern, drawn inside the shirt's outline. */
+function KitPattern({ kit }: { kit: Kit }) {
+  switch (kit.pattern) {
+    case "STRIPES":
+      return <>{[14, 26, 38, 50].map((x) => <rect key={x} x={x} y="0" width="6" height="64" fill={kit.secondary} />)}</>;
+    case "HOOPS":
+      return <>{[16, 30, 44].map((y) => <rect key={y} x="0" y={y} width="64" height="7" fill={kit.secondary} />)}</>;
+    case "HALVES":
+      return <rect x="32" y="0" width="32" height="64" fill={kit.secondary} />;
+    case "SASH":
+      return <path d="M14 10 26 6 56 58 44 62z" fill={kit.secondary} />;
+    default:
+      return null;
+  }
+}
+
+/**
+ * A football shirt for the pitch view; decorative, the name plate carries the meaning.
+ * With a `kit` it wears the fantasy squad's colours and pattern; without one it uses the
+ * theme's shirt colours (see tokens.css).
+ */
+export function Shirt({ kit }: { kit?: Kit }) {
+  const clip = useId();
+  if (!kit) {
+    return (
+      <svg className="shirt" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+        <path fill="currentColor" d={SHIRT_BODY} />
+        <path className="trim" fill="currentColor" d={SHIRT_COLLAR} />
+      </svg>
+    );
+  }
   return (
-    <svg className="shirt" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-      <path fill="currentColor" d="M22 6h20l4 3 14 9-6 13-7-4v31H17V27l-7 4-6-13 14-9z" />
-      <path className="trim" fill="currentColor" d="M25 6h14c0 4-3 7-7 7s-7-3-7-7z" />
+    <svg className="shirt shirt-kit" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <clipPath id={clip}><path d={SHIRT_BODY} /></clipPath>
+      <g clipPath={`url(#${clip})`}>
+        <path fill={kit.primary} d={SHIRT_BODY} />
+        <KitPattern kit={kit} />
+      </g>
+      <path d={SHIRT_BODY} fill="none" stroke="rgb(0 0 0 / 0.3)" strokeWidth="1" />
+      <path fill={kit.pattern === "PLAIN" ? kit.secondary : kit.primary} stroke={kit.secondary} strokeWidth="1.5" d={SHIRT_COLLAR} />
     </svg>
+  );
+}
+
+/**
+ * A points figure tagged as fantasy (what a player adds to a fantasy squad: captaincy,
+ * bench and auto-subs applied) or matchday (the player's own points from playing,
+ * bonuses and deductions). Each kind keeps one colour everywhere so they are never confused.
+ */
+export function PointsBadge({ kind, value, label }: { kind: "fantasy" | "matchday"; value: number | string; label?: string }) {
+  const name = kind === "fantasy" ? "Fantasy points" : "Matchday points";
+  return (
+    <span className={`pts-badge pts-${kind}`} title={name}>
+      {label && <span className="pts-badge-label">{label}</span>}
+      <span className="pts-badge-value">{value}</span>
+      {!label && <span className="visually-hidden"> {name.toLowerCase()}</span>}
+    </span>
+  );
+}
+
+/**
+ * A match's score sheet: one table per team, a row per player with goals, assists, saves and
+ * tackles, bonuses, fines by name and the matchday points this match earned them.
+ */
+export function ScoreSheet({ teams, sheet }: {
+  teams: { id: string; name: string }[];
+  sheet: { teamId: string; rows: ScoreSheetRow[] }[];
+}) {
+  if (sheet.every((t) => t.rows.length === 0)) return null;
+  return (
+    <section className="card score-sheet" aria-labelledby="score-sheet-head">
+      <h2 id="score-sheet-head">Score sheet</h2>
+      {teams.map((team, i) => {
+        const rows = sheet.find((t) => t.teamId === team.id)?.rows ?? [];
+        if (rows.length === 0) return null;
+        return (
+          <div key={team.id} className="table-wrap">
+            <table>
+              <caption className={`team-name ${kitClass(i)}`}>{team.name}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Player</th><th scope="col" title="Goals">G</th><th scope="col" title="Assists">A</th>
+                  <th scope="col" title="Saves and key tackles">Def</th><th scope="col" title="Team bonus, low concede and man of the match">Bon</th>
+                  <th scope="col">Fines</th><th scope="col" title="Matchday points from this match">Pts</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.playerId} className={r.played ? undefined : "voided"}>
+                    <th scope="row" className="wrap">
+                      <Link href={playerCardHref(r.playerId)} scroll={false}>{r.displayName}</Link>
+                      {r.motm && <span className="status ok" title="Man of the match">MOTM</span>}
+                      {!r.played && <span className="meta"> did not play{r.dropoutPoints > 0 ? `, −${r.dropoutPoints}` : ""}</span>}
+                    </th>
+                    <td>{r.goals || "–"}</td>
+                    <td>{r.assists || "–"}</td>
+                    <td>{r.saves + r.keyTackles || "–"}</td>
+                    <td>{r.bonusPoints || "–"}</td>
+                    <td className="wrap">{r.fines.length === 0 ? "–" : r.fines.map((f, k) => <span key={k} className="loss">{k > 0 && ", "}{f.violation} −{f.points}</span>)}</td>
+                    <td className="total">{r.total}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
+    </section>
   );
 }

@@ -5,8 +5,8 @@
 import { SHIRT_NAME_MAX } from "./names";
 import { z } from "zod";
 import { normalizePhone } from "./phone";
-import { MAX_ADJUSTMENT_POINTS, MAX_FINE_POINTS, PLAYERS_PER_SIDE, PREDICTION, SOCIAL, SQUAD } from "./constants";
-import { CHIPS, EVENT_TYPES, PROP_TAGS, REACTIONS, SOCIAL_TARGETS } from "./domain";
+import { KIT_COLOURS, MAX_ADJUSTMENT_POINTS, MAX_FINE_POINTS, PLAYERS_PER_SIDE, PREDICTION, SOCIAL, SQUAD, SQUAD_NAME } from "./constants";
+import { CHIPS, EVENT_TYPES, KIT_PATTERNS, PROP_TAGS, REACTIONS, RSVP_CHOICES, SOCIAL_TARGETS } from "./domain";
 import { parseNairobiDateTime } from "./time";
 
 const email = z.string().trim().toLowerCase().pipe(z.email());
@@ -75,7 +75,7 @@ export const rsvpSchema = z.object({
   gameweekId: z.uuid(),
   // Omitted when players answer for themselves; set by an organizer answering for someone.
   playerId: z.uuid().optional(),
-  status: z.enum(["GOING", "NOT_GOING"]),
+  status: z.enum(RSVP_CHOICES),
 });
 
 export const attendanceSchema = z.object({
@@ -96,7 +96,7 @@ export const formatSchema = z.object({
   playersPerSide: z.coerce.number().int().min(PLAYERS_PER_SIDE.MIN).max(PLAYERS_PER_SIDE.MAX),
 });
 
-/** A phone's queued scoring operations. Team ids from the phone are display-only; the server uses its own. */
+/** A phone's queued scoring operations (events and fines). Team ids from the phone are display-only; the server uses its own. */
 export const scoringOpsSchema = z.object({
   ops: z
     .array(
@@ -111,6 +111,17 @@ export const scoringOpsSchema = z.object({
           occurredAt: z.iso.datetime(),
         }),
         z.object({ kind: z.literal("void"), clientId: z.uuid() }),
+        // The phone's name and points are display only: the server uses the catalog's.
+        z.object({
+          kind: z.literal("fine"),
+          clientId: z.uuid(),
+          playerId: z.uuid(),
+          violationTypeId: z.uuid(),
+          violation: z.string().max(100),
+          points: z.number().int().min(0).max(MAX_FINE_POINTS),
+          occurredAt: z.iso.datetime(),
+        }),
+        z.object({ kind: z.literal("unfine"), clientId: z.uuid() }),
       ]),
     )
     .max(200),
@@ -184,8 +195,12 @@ export const voidAdjustmentSchema = z.object({ adjustmentId: z.uuid() });
 
 // --- Fantasy ---
 
+const squadName = z.string().trim().min(SQUAD_NAME.MIN, `Name your squad (at least ${SQUAD_NAME.MIN} letters)`).max(SQUAD_NAME.MAX);
+const kitColour = z.enum(KIT_COLOURS);
+
 export const squadSchema = z.object({
   seasonId: z.uuid(),
+  name: squadName,
   playerIds: z.preprocess(asArray, z.array(z.uuid()).length(SQUAD.SIZE)),
 });
 
@@ -217,6 +232,11 @@ export const lineupSchema = z
     }
     return { gameweekId: form.gameweekId, captainId: form.captainId, starterIds, benchIds: benchIds as string[] };
   });
+
+/** The squad name and kit form; colours must come from the fixed KIT_COLOURS palette. */
+export const squadIdentitySchema = z
+  .object({ seasonId: z.uuid(), name: squadName, pattern: z.enum(KIT_PATTERNS), primary: kitColour, secondary: kitColour })
+  .transform(({ seasonId, name, pattern, primary, secondary }) => ({ seasonId, name, kit: { pattern, primary, secondary } }));
 
 export const transferSchema = z.object({ seasonId: z.uuid(), playerOutId: z.uuid(), playerInId: z.uuid() });
 

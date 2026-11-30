@@ -108,6 +108,7 @@ const NOTICES = {
   motm: "Man of the match saved.",
   "bet-placed": "Bet placed.",
   "squad-created": "Squad created.",
+  "squad-identity": "Squad name and kit saved.",
   lineup: "Lineup saved.",
   transfer: "Transfer made.",
   "player-added": "Player added to your squad.",
@@ -129,6 +130,8 @@ const NOTICES = {
   "league-left": "You left the league.",
   photo: "Photo added.",
   "photo-removed": "Photo removed.",
+  "group-photo": "That's the group photo for this gameweek now.",
+  "group-photo-cleared": "Group photo cleared.",
 } as const;
 
 /** The error text for a URL code, or null if the code is unknown. */

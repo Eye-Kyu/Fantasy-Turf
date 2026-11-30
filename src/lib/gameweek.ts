@@ -1,5 +1,6 @@
 /** Time rules for a gameweek. Pure functions: callers pass `now` so tests stay deterministic. */
 import { TEAM_LOCK_HOURS_BEFORE_KICKOFF } from "@/lib/constants";
+import { nairobiDate } from "@/lib/time";
 
 const MS_PER_HOUR = 60 * 60 * 1000;
 
@@ -48,4 +49,21 @@ export function pickHomeGameweek<T extends { kickoffAt: Date }>(gameweeks: reado
   const byKickoff = [...gameweeks].sort((a, b) => a.kickoffAt.getTime() - b.kickoffAt.getTime());
   const recent = byKickoff.filter((g) => g.kickoffAt.getTime() <= t && t - g.kickoffAt.getTime() < recentHours * MS_PER_HOUR).at(-1);
   return recent ?? byKickoff.find((g) => g.kickoffAt.getTime() > t) ?? null;
+}
+
+/**
+ * The gameweek that blocks the app until the player answers its RSVP, or null. RSVPs are
+ * compulsory on match day: from midnight (Nairobi) of the kick-off date until RSVPs close,
+ * someone who has not answered sees only the RSVP screen. After the close it is too late to
+ * answer, so the gate lifts and the no-RSVP deduction applies instead.
+ */
+export function rsvpGateGameweek<T extends { id: string; kickoffAt: Date }>(
+  gameweeks: readonly T[],
+  answered: (gameweekId: string) => boolean,
+  now: Date,
+): T | null {
+  const today = nairobiDate(now);
+  return (
+    gameweeks.find((g) => nairobiDate(g.kickoffAt) === today && areRsvpsOpen(g.kickoffAt, now) && !answered(g.id)) ?? null
+  );
 }

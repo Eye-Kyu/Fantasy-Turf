@@ -12,7 +12,7 @@ import { can } from "@/lib/auth/permissions";
 import { PHOTOS } from "@/lib/constants";
 import { areTeamsLocked } from "@/lib/gameweek";
 import { shirtName } from "@/lib/names";
-import type { Actor } from "./actor";
+import { type Actor, assertCan } from "./actor";
 import { NotFoundError, PictureError, SocialError } from "./errors";
 import { notifyPlayers } from "./notifications";
 
@@ -79,7 +79,27 @@ export async function removePhoto(db: DbExecutor, actor: Actor, photoId: string,
   const [photo] = await db.select({ uploaderId: gameweekPhotos.uploaderId, gameweekId: gameweekPhotos.gameweekId }).from(gameweekPhotos).where(eq(gameweekPhotos.id, photoId));
   if (!photo) throw new NotFoundError("Photo");
   if (photo.uploaderId !== actor.userId && !can(actor.role, "moderateComments")) throw new SocialError("photo-not-yours", "Only the uploader or an organizer can remove a photo");
-  await db.update(gameweekPhotos).set({ removedAt: now, removedById: actor.userId }).where(and(eq(gameweekPhotos.id, photoId), isNull(gameweekPhotos.removedAt)));
+  // A removed photo stops being the group photo, so another can be picked.
+  await db.update(gameweekPhotos).set({ removedAt: now, removedById: actor.userId, isGroupPhoto: false }).where(and(eq(gameweekPhotos.id, photoId), isNull(gameweekPhotos.removedAt)));
+  return photo.gameweekId;
+}
+
+/**
+ * Makes a live photo its gameweek's group photo (replacing any other), or stops it being
+ * one (`on` false). Organizers only. Returns the gameweek id.
+ *
+ * @throws ForbiddenError for anyone else; NotFoundError for a missing or removed photo.
+ */
+export async function setGroupPhoto(db: DbExecutor, actor: Actor, photoId: string, on: boolean): Promise<string> {
+  assertCan(actor, "moderateComments");
+  const [photo] = await db
+    .select({ gameweekId: gameweekPhotos.gameweekId })
+    .from(gameweekPhotos)
+    .where(and(eq(gameweekPhotos.id, photoId), isNull(gameweekPhotos.removedAt)));
+  if (!photo) throw new NotFoundError("Photo");
+  // Clear first, then set: the partial unique index allows one group photo per gameweek.
+  await db.update(gameweekPhotos).set({ isGroupPhoto: false }).where(and(eq(gameweekPhotos.gameweekId, photo.gameweekId), eq(gameweekPhotos.isGroupPhoto, true)));
+  if (on) await db.update(gameweekPhotos).set({ isGroupPhoto: true }).where(eq(gameweekPhotos.id, photoId));
   return photo.gameweekId;
 }
 
@@ -90,6 +110,8 @@ export interface PhotoSummary {
   width: number;
   height: number;
   caption: string | null;
+  /** The gameweek's group photo, picked by an organizer. */
+  isGroupPhoto: boolean;
   createdAt: Date;
   uploader: { userId: string; playerId: string | null; name: string };
   tagged: { playerId: string; name: string }[];
@@ -100,7 +122,7 @@ export async function listPhotos(db: DbExecutor, q: { gameweekId?: string; befor
   const rows = await db
     .select({
       id: gameweekPhotos.id, gameweekId: gameweekPhotos.gameweekId, gameweekNumber: gameweeks.number, width: gameweekPhotos.width, height: gameweekPhotos.height,
-      caption: gameweekPhotos.caption, createdAt: gameweekPhotos.createdAt, uploaderId: gameweekPhotos.uploaderId, uploaderPlayerId: players.id, uploaderName: players.displayName,
+      caption: gameweekPhotos.caption, isGroupPhoto: gameweekPhotos.isGroupPhoto, createdAt: gameweekPhotos.createdAt, uploaderId: gameweekPhotos.uploaderId, uploaderPlayerId: players.id, uploaderName: players.displayName,
     })
     .from(gameweekPhotos)
     .innerJoin(gameweeks, eq(gameweeks.id, gameweekPhotos.gameweekId))
@@ -120,10 +142,36 @@ export async function listPhotos(db: DbExecutor, q: { gameweekId?: string; befor
     .where(inArray(photoTags.photoId, rows.map((r) => r.id)))
     .orderBy(players.displayName);
   return rows.map((r) => ({
-    id: r.id, gameweekId: r.gameweekId, gameweekNumber: r.gameweekNumber, width: r.width, height: r.height, caption: r.caption, createdAt: r.createdAt,
+    id: r.id, gameweekId: r.gameweekId, gameweekNumber: r.gameweekNumber, width: r.width, height: r.height, caption: r.caption, isGroupPhoto: r.isGroupPhoto, createdAt: r.createdAt,
     uploader: { userId: r.uploaderId, playerId: r.uploaderPlayerId, name: r.uploaderName ?? "Someone" },
     tagged: tags.filter((t) => t.photoId === r.id).map((t) => ({ playerId: t.playerId, name: t.name })),
   }));
+}
+
+/**
+ * The photo results of a gameweek sit on: the one an organizer marked as the group photo,
+ * else the newest photo on the wall; null when the wall is empty.
+ */
+export async function getGroupPhotoId(db: DbExecutor, gameweekId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ id: gameweekPhotos.id })
+    .from(gameweekPhotos)
+    .where(and(eq(gameweekPhotos.gameweekId, gameweekId), isNull(gameweekPhotos.removedAt)))
+    .orderBy(desc(gameweekPhotos.isGroupPhoto), desc(gameweekPhotos.createdAt))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+/**
+ * The gameweek's group photo as a darkened JPEG data URL, for the PNG result cards
+ * (next/og cannot draw WebP); null without a photo.
+ */
+export async function groupPhotoBackground(db: DbExecutor, gameweekId: string, size: number): Promise<string | null> {
+  const id = await getGroupPhotoId(db, gameweekId);
+  const image = id ? await getPhotoImage(db, id, "full") : null;
+  if (!image) return null;
+  const jpeg = await sharp(image).resize(size, size, { fit: "cover" }).modulate({ brightness: 0.45 }).jpeg({ quality: 72 }).toBuffer();
+  return `data:image/jpeg;base64,${jpeg.toString("base64")}`;
 }
 
 /** The bytes of a live photo, full size or thumbnail, or null. */

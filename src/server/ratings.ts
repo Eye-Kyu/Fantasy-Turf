@@ -8,6 +8,7 @@ import type { DbExecutor } from "@/db/client";
 import { attendances, gameweeks, playerRatings, players } from "@/db/schema";
 import { applyRatingDelta, priceFromRating, ratingDelta } from "@/lib/rating";
 import { getGameweekPoints } from "./points";
+import { isGoing } from "@/lib/domain";
 
 /**
  * Applies the gameweek's results to every player who had joined by kick-off.
@@ -24,7 +25,7 @@ export async function applyGameweekRatings(db: DbExecutor, gameweekId: string): 
   const resultOf = new Map(rows.map((row) => [row.playerId, row]));
   const going = new Set(
     (await db.select({ playerId: attendances.playerId, rsvp: attendances.rsvp }).from(attendances).where(eq(attendances.gameweekId, gameweekId)))
-      .filter((a) => a.rsvp === "GOING")
+      .filter((a) => isGoing(a.rsvp))
       .map((a) => a.playerId),
   );
 
@@ -70,7 +71,7 @@ export async function recalculateGameweekRatings(db: DbExecutor, gameweekId: str
   const resultOf = new Map(rows.map((row) => [row.playerId, row]));
   const going = new Set(
     (await db.select({ playerId: attendances.playerId, rsvp: attendances.rsvp }).from(attendances).where(eq(attendances.gameweekId, gameweekId)))
-      .filter((a) => a.rsvp === "GOING")
+      .filter((a) => isGoing(a.rsvp))
       .map((a) => a.playerId),
   );
 

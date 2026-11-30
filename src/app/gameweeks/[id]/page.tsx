@@ -21,9 +21,9 @@ import { Talk } from "../../social/talk";
 import { siteUrl } from "../../site-url";
 import { rsvpAction } from "../actions";
 import { RsvpButtons } from "../../instant";
+import { isGoing, RSVP_LABEL } from "@/lib/domain";
 import { GameweekRecapCard, GoalOfWeekVote, PlayerOfWeekVote, VOTE_NOTICES } from "./social";
 
-const RSVP_LABEL = { GOING: "Going", NOT_GOING: "Not going", NO_RESPONSE: "No response" } as const;
 
 export default async function GameweekPage({
   params,
@@ -46,7 +46,7 @@ export default async function GameweekPage({
   const mine = await getOwnRsvp(db, user.userId, id);
   const attendance = await listAttendance(db, id);
   const isOrganizer = can(user.role, "confirmAttendance");
-  const going = attendance.filter((p) => p.rsvp === "GOING").length;
+  const going = attendance.filter((p) => isGoing(p.rsvp)).length;
   // The vote and the recap only mean something once the gameweek has kicked off.
   const kickedOff = now.getTime() >= gameweek.kickoffAt.getTime();
   const [vote, recap] = kickedOff ? [await getVoteView(db, id, toActor(user), now), await getGameweekRecap(db, id, now)] : [null, null];
@@ -56,6 +56,7 @@ export default async function GameweekPage({
   const predictions = await getGameweekPredictions(db, id, toActor(user), now);
   const goalVote = kickedOff ? await getGoalVoteView(db, id, toActor(user), now) : null;
   const photos = await listPhotos(db, { gameweekId: id, limit: 60 });
+  const groupPhoto = photos.find((p) => p.isGroupPhoto);
   const talk = await getTalk(db, { type: "GAMEWEEK", id }, toActor(user));
   const people = await listMentionables(db);
 
@@ -72,6 +73,15 @@ export default async function GameweekPage({
         <p>{open ? <>RSVPs close {formatKickoff(lockAt)}{countdown && <> <span className={`status ${now.getTime() > lockAt.getTime() - 24 * 3600_000 ? "soon" : "next"}`}>in {countdown}</span></>}</> : "RSVPs are closed."}</p>
       </section>
       <GameweekNav gameweekId={id} current="" organizer={isOrganizer} />
+      {groupPhoto && (
+        <figure className="group-photo">
+          <Link href={`/talk/photo/${groupPhoto.id}`} scroll={false}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/api/photos/${groupPhoto.id}`} alt={groupPhoto.caption ?? `The Gameweek ${gameweek.number} group photo`} width={groupPhoto.width} height={groupPhoto.height} decoding="async" />
+          </Link>
+          {groupPhoto.caption && <figcaption className="meta">{groupPhoto.caption}</figcaption>}
+        </figure>
+      )}
       <Notices error={error && !VOTE_NOTICES.has(error) ? error : undefined} saved={saved && !VOTE_NOTICES.has(saved) ? saved : undefined} />
 
       {recap && <GameweekRecapCard gameweekId={id} recap={recap} url={pageUrl} />}
@@ -93,7 +103,7 @@ export default async function GameweekPage({
 
       <section className="card" aria-labelledby="players-head">
         <h2 id="players-head"><Users aria-hidden="true" />Who&rsquo;s coming</h2>
-        {(["GOING", "NO_RESPONSE", "NOT_GOING"] as const).map((status) => {
+        {(["GOING", "GOING_LATE", "NO_RESPONSE", "NOT_GOING"] as const).map((status) => {
           const group = attendance.filter((p) => p.rsvp === status);
           if (group.length === 0) return null;
           return (
@@ -118,7 +128,7 @@ export default async function GameweekPage({
         gameweekId={id}
         photos={photos}
         open={!open}
-        people={attendance.filter((p) => p.rsvp === "GOING").map((p) => ({ playerId: p.playerId, name: p.displayName }))}
+        people={attendance.filter((p) => isGoing(p.rsvp)).map((p) => ({ playerId: p.playerId, name: p.displayName }))}
       />
 
       <Talk target={{ type: "GAMEWEEK", id }} talk={talk} page={`/gameweeks/${id}`} people={people} title="Talk" placeholder="Talk about the week…" />

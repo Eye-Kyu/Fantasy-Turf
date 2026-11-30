@@ -6,6 +6,7 @@ import { can } from "@/lib/auth/permissions";
 import { areTeamsLocked } from "@/lib/gameweek";
 import { requireUser } from "@/server/current-user";
 import { NotFoundError } from "@/server/errors";
+import { listMatchFines, listViolations } from "@/server/fines";
 import { getMatchView } from "@/server/scoring";
 import { ScoringApp } from "./scoring-app";
 
@@ -38,5 +39,18 @@ export default async function ScorePage({ params }: { params: Promise<{ id: stri
     );
   }
 
-  return <ScoringApp matchId={id} matchNumber={match.number} teams={teams} initialEvents={events} />;
+  // Organizers can fine from here too (queued offline like events); others never see the button.
+  const canFine = can(user.role, "issueFines");
+  const db = getDb();
+  const [violations, fines] = canFine ? await Promise.all([listViolations(db, { activeOnly: true }), listMatchFines(db, id)]) : [[], []];
+  return (
+    <ScoringApp
+      matchId={id}
+      matchNumber={match.number}
+      teams={teams}
+      initialEvents={events}
+      initialFines={fines}
+      violations={violations.map((v) => ({ id: v.id, name: v.name, points: v.defaultPoints }))}
+    />
+  );
 }
