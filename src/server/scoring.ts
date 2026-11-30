@@ -16,7 +16,8 @@ import { areTeamsLocked } from "@/lib/gameweek";
 import { nairobiDate, parseNairobiDateTime } from "@/lib/time";
 import type { EventView, ScoringOp } from "@/lib/match-events";
 import { type Actor, assertCan } from "./actor";
-import { NotFoundError, ScoringError } from "./errors";
+import { InvalidFineError, NotFoundError, ScoringError } from "./errors";
+import { issueFine, voidMatchFine } from "./fines";
 import { settleGameweekBets } from "./betting";
 import { refreshAfterCorrection } from "./corrections";
 import { applyGameweekRatings } from "./ratings";
@@ -284,6 +285,25 @@ export async function addMissedEvent(
   }, now);
 }
 
+/**
+ * A fine queued on the scoring screen: organizers only, under the same rules as scoring this
+ * match (not one they play in), for a player on a team in it, at the catalog's points.
+ * Resending the same client id changes nothing.
+ */
+async function fineFromScoring(
+  db: DbExecutor,
+  actor: Actor,
+  matchId: string,
+  op: { clientId: string; playerId: string; violationTypeId: string },
+  now: Date,
+): Promise<void> {
+  if (!can(actor.role, "issueFines")) throw new ScoringError("not-scorer", "Only organizers can fine");
+  const ctx = await loadContext(db, matchId);
+  assertCanScore(ctx, actor, now);
+  if (!ctx.teamOfPlayer.has(op.playerId)) throw new ScoringError("invalid-event", "That player is not on a team in this match");
+  await issueFine(db, actor, { gameweekId: ctx.gameweek.id, matchId, playerId: op.playerId, violationTypeId: op.violationTypeId, clientId: op.clientId });
+}
+
 export interface OpResult {
   clientId: string;
   /** "ok" also covers an operation that had already been applied. */
@@ -292,7 +312,7 @@ export interface OpResult {
 }
 
 /**
- * Applies a phone's queued operations in order. Each is independent: a rejected one is
+ * Applies a phone's queued operations (events and fines) in order. Each is independent: a rejected one is
  * reported (the phone shows why and drops it) and the rest still go through.
  */
 export async function applyScoringOps(
@@ -312,12 +332,17 @@ export async function applyScoringOps(
           { matchId, clientId: op.clientId, type: op.type, playerId: op.playerId, relatedClientId: op.relatedClientId, occurredAt: new Date(op.occurredAt) },
           now,
         );
-      } else {
+      } else if (op.kind === "void") {
         await voidEvent(db, actor, { matchId, clientId: op.clientId }, now);
+      } else if (op.kind === "fine") {
+        await db.transaction((tx) => fineFromScoring(tx, actor, matchId, op, now));
+      } else {
+        if (!can(actor.role, "issueFines")) throw new ScoringError("not-scorer", "Only organizers can remove fines");
+        await db.transaction((tx) => voidMatchFine(tx, actor, matchId, op.clientId));
       }
       results.push({ clientId: op.clientId, status: "ok" });
     } catch (error) {
-      if (error instanceof ScoringError || error instanceof NotFoundError) {
+      if (error instanceof ScoringError || error instanceof NotFoundError || error instanceof InvalidFineError) {
         results.push({ clientId: op.clientId, status: "rejected", message: error.message });
       } else {
         throw error;

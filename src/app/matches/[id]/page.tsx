@@ -13,7 +13,9 @@ import { requireUser, toActor } from "@/server/current-user";
 import { NotFoundError } from "@/server/errors";
 import { getMatchView } from "@/server/scoring";
 import { getTalk, listMentionables } from "@/server/talk";
-import { Notices, Scoreboard, kitClass } from "../../components";
+import { Notices, ScoreSheet, Scoreboard, kitClass } from "../../components";
+import { getMatchScoreSheet } from "@/server/points";
+import { getGroupPhotoId } from "@/server/photos";
 import { claimScoringAction, propsAction, releaseScoringAction } from "./actions";
 import { PropsPicker } from "./props-picker";
 import { getMatchProps } from "@/server/props";
@@ -96,6 +98,8 @@ export default async function MatchPage({
   const talk = await getTalk(db, { type: "MATCH", id }, toActor(user));
   const kudos = await getMatchProps(db, id, toActor(user));
   const people = await listMentionables(db);
+  const sheet = open ? await getMatchScoreSheet(db, id) : [];
+  const photoId = await getGroupPhotoId(db, gameweek.id);
 
   return (
     <main>
@@ -110,7 +114,7 @@ export default async function MatchPage({
       <Notices error={error} saved={saved} />
 
       {isLive && <LiveRefresh />}
-      <Scoreboard teams={teams} score={score} scorers={scorers} />
+      <Scoreboard teams={teams} score={score} scorers={scorers} photoId={photoId} />
 
       <div className="row-actions">
         <a href={whatsappShareUrl(shareText)} target="_blank" rel="noopener noreferrer" className="button ghost"><Share2 aria-hidden="true" />Share result on WhatsApp</a>
@@ -151,6 +155,8 @@ export default async function MatchPage({
           })}
         </ul>
       </section>
+
+      <ScoreSheet teams={teams} sheet={sheet} />
 
       {(kudos.given.length > 0 || (kudos.open && kudos.teammates.length > 0)) && (
         <section className="card" id="props" aria-labelledby="props-head">

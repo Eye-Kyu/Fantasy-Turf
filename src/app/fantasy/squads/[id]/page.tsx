@@ -1,13 +1,12 @@
 import Link from "next/link";
-import { playerCardHref } from "@/lib/links";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { CHIP_INFO } from "@/lib/fantasy";
-import { shirtName } from "@/lib/names";
 import { requireUser } from "@/server/current-user";
 import { getRevealedSquad } from "@/server/fantasy-points";
-import { Shirt, formation } from "../../../components";
+import { Shirt } from "../../../components";
+import { LineupPitch } from "../../lineup-pitch";
 
 /**
  * Any manager's squad, gameweek by gameweek, once that gameweek's deadline has passed.
@@ -35,7 +34,7 @@ export default async function SquadPage({
     <main>
       <section className="band">
         <div className="section-head">
-          <h1>{mine ? "My squad" : `${squad.manager}’s squad`}</h1>
+          <h1 className="squad-name"><Shirt kit={squad.kit} />{squad.squadName}</h1>
           <Link href="/fantasy/leaderboard">Fantasy leaderboard</Link>
         </div>
         <dl className="band-figures">
@@ -60,44 +59,10 @@ export default async function SquadPage({
             </nav>
           )}
           {shown.chip && <p><span className={`chip-tag chip-${shown.chip.toLowerCase()}`}>{CHIP_INFO[shown.chip].name} played this gameweek</span></p>}
-          <LineupPitch score={shown} />
+          <LineupPitch score={shown} kit={squad.kit} squadId={mine ? undefined : squad.squadId} />
           {!shown.final && <p className="muted">Provisional: points can still change until the gameweek is locked.</p>}
         </>
       )}
     </main>
-  );
-}
-
-type SquadScore = NonNullable<Awaited<ReturnType<typeof getRevealedSquad>>>["scores"][number];
-
-/** Starters on the pitch, the bench below; each plate shows the points the player added to the squad. */
-function LineupPitch({ score }: { score: SquadScore }) {
-  const starters = score.players.filter((p) => p.role === "starter");
-  const bench = score.players.filter((p) => p.role !== "starter");
-
-  const card = (p: SquadScore["players"][number], onBench: boolean) => (
-    <div key={p.playerId} className={`shirt-card${onBench ? " bench-card" : ""}`}>
-      <Shirt />
-      {p.captain && <span className="cap-badge" title={`Captain (scores ${score.chip === "TRIPLE_CAPTAIN" ? "triple" : "double"})`}>C</span>}
-      <span className="plate">
-        <Link href={playerCardHref(p.playerId)} scroll={false} className="plate-name" title={p.displayName}>{shirtName(p.displayName)}</Link>
-        <span className="plate-meta">{p.points} pts{p.role === "substitute" ? " · on" : p.role === "boosted" ? " · boost" : ""}</span>
-      </span>
-    </div>
-  );
-
-  return (
-    <section aria-label={`${score.gameweekName} lineup`}>
-      <div className="pitch">
-        <span className="pitch-lines" aria-hidden="true" />
-        {formation(starters).map((row, i) => <div key={i} className="pitch-row">{row.map((p) => card(p, false))}</div>)}
-      </div>
-      {bench.length > 0 && (
-        <div className="bench">
-          <h3>Bench</h3>
-          <div className="pitch-row">{bench.map((p) => card(p, true))}</div>
-        </div>
-      )}
-    </section>
   );
 }

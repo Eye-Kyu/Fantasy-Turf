@@ -1,13 +1,15 @@
 /** Seasons, gameweeks, RSVPs and confirmed attendance. */
 import { refreshAfterCorrection } from "./corrections";
-import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import { alias } from "drizzle-orm/pg-core";
 import { attendanceAuditLogs, attendances, gameDayTeamPlayers, gameweeks, matches, players, seasons, users } from "@/db/schema";
-import { areRsvpsOpen } from "@/lib/gameweek";
+import { areRsvpsOpen, rsvpGateGameweek } from "@/lib/gameweek";
+import type { RsvpStatus } from "@/lib/domain";
 import { type Actor, assertCan } from "./actor";
 import { isUniqueViolation } from "./db-errors";
 import { NotFoundError, RsvpClosedError, SeasonExistsError } from "./errors";
+import { syncLateArrivalFines } from "./fines";
 
 export async function createSeason(db: DbExecutor, actor: Actor, input: { name: string; startsOn: string }) {
   assertCan(actor, "manageCalendar");
@@ -23,6 +25,16 @@ export async function createSeason(db: DbExecutor, actor: Actor, input: { name: 
 /** Newest season first. */
 export async function listSeasons(db: DbExecutor) {
   return db.select().from(seasons).orderBy(desc(seasons.startsOn));
+}
+
+/** True while one of the season's gameweeks has kicked off but is not locked yet, so its tables should follow live. */
+export async function hasLiveGameweek(db: DbExecutor, seasonId: string, now = new Date()): Promise<boolean> {
+  const [row] = await db
+    .select({ id: gameweeks.id })
+    .from(gameweeks)
+    .where(and(eq(gameweeks.seasonId, seasonId), lt(gameweeks.kickoffAt, now), isNull(gameweeks.lockedAt)))
+    .limit(1);
+  return row !== undefined;
 }
 
 /** Adds the next numbered gameweek to a season. */
@@ -79,7 +91,7 @@ export async function getNextGameweek(db: DbExecutor, now = new Date()) {
 export async function setRsvp(
   db: DbExecutor,
   actor: Actor,
-  input: { gameweekId: string; playerId: string; status: "GOING" | "NOT_GOING" },
+  input: { gameweekId: string; playerId: string; status: Exclude<RsvpStatus, "NO_RESPONSE"> },
   now = new Date(),
 ): Promise<void> {
   const gameweek = await getGameweek(db, input.gameweekId);
@@ -115,6 +127,12 @@ export async function setRsvp(
       );
     }
   });
+  // An organizer may switch someone to or from "Coming late" after they were marked here.
+  if (!isOwn) {
+    await syncLateArrivalFines(db, actor, input.gameweekId);
+    // A changed RSVP after the lock moves the no-RSVP deduction, so settle again.
+    await refreshAfterCorrection(db, input.gameweekId);
+  }
 }
 
 /** Records on game day whether a player actually turned up. Organizers only. */
@@ -140,6 +158,7 @@ export async function confirmAttendance(
       .values({ gameweekId: input.gameweekId, playerId: input.playerId, attended: input.attended })
       .onConflictDoUpdate({ target: [attendances.gameweekId, attendances.playerId], set: { attended: input.attended } });
   });
+  await syncLateArrivalFines(db, actor, input.gameweekId);
   await refreshAfterCorrection(db, input.gameweekId);
 }
 
@@ -179,7 +198,7 @@ export async function listAttendance(db: DbExecutor, gameweekId: string) {
     .select({
       playerId: players.id,
       displayName: players.displayName,
-      rsvp: sql<"GOING" | "NOT_GOING" | "NO_RESPONSE">`coalesce(${attendances.rsvp}, 'NO_RESPONSE')`,
+      rsvp: sql<RsvpStatus>`coalesce(${attendances.rsvp}, 'NO_RESPONSE')`,
       attended: sql<boolean>`coalesce(${attendances.attended}, false)`,
     })
     .from(players)
@@ -195,4 +214,25 @@ export async function getOwnRsvp(db: DbExecutor, userId: string, gameweekId: str
     .innerJoin(players, eq(players.id, attendances.playerId))
     .where(and(eq(players.userId, userId), eq(attendances.gameweekId, gameweekId)));
   return row?.rsvp ?? "NO_RESPONSE";
+}
+
+/**
+ * The gameweek whose RSVP the signed-in player must answer before using the app (match day,
+ * before RSVPs close; see rsvpGateGameweek), with their current answer, or null. Users
+ * without a player profile are never gated.
+ */
+export async function getRsvpGate(db: DbExecutor, playerId: string | null, now = new Date()) {
+  if (!playerId) return null;
+  const day = 24 * 60 * 60 * 1000;
+  const nearby = await db
+    .select({ id: gameweeks.id, number: gameweeks.number, kickoffAt: gameweeks.kickoffAt })
+    .from(gameweeks)
+    .where(and(gt(gameweeks.kickoffAt, now), lt(gameweeks.kickoffAt, new Date(now.getTime() + day))));
+  if (nearby.length === 0) return null;
+  const answers = await db
+    .select({ gameweekId: attendances.gameweekId, rsvp: attendances.rsvp })
+    .from(attendances)
+    .where(and(eq(attendances.playerId, playerId), inArray(attendances.gameweekId, nearby.map((g) => g.id))));
+  const answered = new Set(answers.filter((a) => a.rsvp !== "NO_RESPONSE").map((a) => a.gameweekId));
+  return rsvpGateGameweek(nearby, (id) => answered.has(id), now);
 }

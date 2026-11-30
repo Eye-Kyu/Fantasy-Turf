@@ -10,7 +10,7 @@ import { Notices } from "../../../components";
 import { FeedCard } from "../../../feed/feed-card";
 import { Talk } from "../../../social/talk";
 import { can } from "@/lib/auth/permissions";
-import { removePhotoAction } from "../../../photos/actions";
+import { groupPhotoAction, removePhotoAction } from "../../../photos/actions";
 
 const paramsSchema = z.object({ type: z.enum(SOCIAL_TARGETS.map((t) => t.toLowerCase()) as [string, ...string[]]), id: z.uuid() });
 
@@ -39,10 +39,19 @@ export async function TalkThread({ target, error, saved }: { target: SocialTarge
       <Notices error={error} saved={saved} />
       <FeedCard entry={item} page={own} now={new Date()} withThreadLink={false} />
       {item.kind === "photo" && (item.uploaderUserId === user.userId || can(user.role, "moderateComments")) && (
-        <form action={removePhotoAction}>
-          <input type="hidden" name="photoId" value={target.id} />
-          <button type="submit" className="small ghost">Remove photo</button>
-        </form>
+        <div className="row-actions">
+          {can(user.role, "moderateComments") && (
+            <form action={groupPhotoAction}>
+              <input type="hidden" name="photoId" value={target.id} />
+              <input type="hidden" name="on" value={item.isGroupPhoto ? "0" : "1"} />
+              <button type="submit" className="small ghost">{item.isGroupPhoto ? "Stop using as group photo" : "Make group photo"}</button>
+            </form>
+          )}
+          <form action={removePhotoAction}>
+            <input type="hidden" name="photoId" value={target.id} />
+            <button type="submit" className="small ghost">Remove photo</button>
+          </form>
+        </div>
       )}
       <Talk target={target} talk={talk} withReactions={false} page={own} people={people} placeholder="Add to the talk…" />
     </>

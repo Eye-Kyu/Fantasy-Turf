@@ -43,6 +43,9 @@ export const fines = pgTable(
     // catalog edits never rewrite past scores.
     points: integer().notNull(),
     note: text(),
+    // Set when the fine came from the offline scoring screen, so a resent queue entry
+    // cannot issue it twice (same idea as match_events.clientId).
+    clientId: uuid().unique(),
     issuedById: uuid()
       .notNull()
       .references(() => users.id),

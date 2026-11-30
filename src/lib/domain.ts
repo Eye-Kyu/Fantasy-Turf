@@ -46,3 +46,43 @@ export interface SocialTarget {
   type: SocialTargetType;
   id: string;
 }
+
+/**
+ * RSVP answers. "Coming late" counts as going everywhere (teams, ratings, betting rules);
+ * the only difference is the automatic Late arrival fine when the player is marked attended
+ * (src/server/calendar.ts). The `rsvp_status` enum is built from this list.
+ */
+export const RSVP_STATUSES = ["GOING", "GOING_LATE", "NOT_GOING", "NO_RESPONSE"] as const;
+
+export type RsvpStatus = (typeof RSVP_STATUSES)[number];
+
+/** The answers a player can give (no response is only the absence of one). */
+export const RSVP_CHOICES = ["GOING", "GOING_LATE", "NOT_GOING"] as const satisfies readonly RsvpStatus[];
+
+/** How each RSVP reads on screen. */
+export const RSVP_LABEL: Record<RsvpStatus, string> = {
+  GOING: "Going",
+  GOING_LATE: "Coming late",
+  NOT_GOING: "Not going",
+  NO_RESPONSE: "No response",
+};
+
+/** Statuses that count as going (use with `inArray` in queries). */
+export const GOING_STATUSES = ["GOING", "GOING_LATE"] as const satisfies readonly RsvpStatus[];
+
+/** True for Going and Coming late. */
+export function isGoing(rsvp: RsvpStatus | null | undefined): boolean {
+  return rsvp === "GOING" || rsvp === "GOING_LATE";
+}
+
+/** Shirt patterns a manager can pick for their fantasy squad's kit (`kit_pattern` enum). */
+export const KIT_PATTERNS = ["PLAIN", "STRIPES", "HOOPS", "HALVES", "SASH"] as const;
+
+export type KitPattern = (typeof KIT_PATTERNS)[number];
+
+/** A fantasy squad's kit: pattern plus two colours (`#rrggbb`). */
+export interface Kit {
+  pattern: KitPattern;
+  primary: string;
+  secondary: string;
+}

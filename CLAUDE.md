@@ -27,6 +27,9 @@ minimal: several rules were scoped out for now and are listed under **Deferred**
   profile (same person), but the two roles are separate records.
 - **gameweek** (`Gameweek`): one weekly game day, belonging to a **season**.
 - **fine** (`Fine`): a manual points deduction for a violation.
+- **matchday points** (what a player earned on the pitch, `getGameweekPoints`) vs **fantasy points**
+  (what that player gave a squad: captain, bench, chips; `LineupPlayerScore.points`). Two badge
+  styles (`PointsBadge kind="matchday|fantasy"`); a `PointsStrip` under the masthead shows both.
 
 ## Roles and permissions
 
@@ -78,6 +81,11 @@ admin can reset organizers and admins.
   lock** (decided): one moment, derived with `teamsLockAt`, nothing stored. Because
   teams may be sorted before the lock, managers can sometimes see them while still
   choosing a lineup; that is accepted.
+- RSVPs are **compulsory** (decided): Going, Coming late (`GOING_LATE`, counts as going; marked
+  attended it gets an automatic Late arrival fine, `syncLateArrivalFines`) or Not going. On match day
+  (Nairobi date) until the lock, someone who has not answered sees only the RSVP gate
+  (`rsvpGateGameweek`, `src/app/rsvp-gate.tsx`). Not answering by the lock costs −10
+  (`BONUS_POINTS.NO_RSVP`, `src/lib/scoring/no-rsvp.ts`), shown under Deductions.
 - Players RSVP weekly (`Attendance`: going / not going / no response). On game day the
   organizer confirms who actually **attended**; only attended players can score.
 - A fantasy player who did not attend scores 0 from play. If a starter did not attend,
@@ -120,6 +128,13 @@ and in ratings they get the Going-but-no-show penalty.
 
 ## Fantasy squads and transfers
 
+- Every squad has a **name** (3-24 chars) and a **kit** (pattern plus two colours from `KIT_COLOURS`),
+  edited on Pick Team (`KitEditor`, `updateSquadIdentity`). Fantasy tabs are Points (default while a
+  gameweek is live; arrows step through gameweeks with `?gw=`, average and highest, FPL-style pitch
+  `LineupPitch`), Pick Team (plates show last gameweek's matchday points) and Transfers. Tapping a
+  shirt opens `/players/[id]/gameweeks/[gwId]` as a sheet: matchday points line by line, then the
+  fantasy line (`src/server/player-gameweek.ts`).
+
 Fantasy squads are fully decoupled from game-day teams.
 
 - **Squad size**: 8 (`SQUAD.SIZE`, the largest format plus a bench of two). Each gameweek
@@ -143,7 +158,8 @@ Fantasy squads are fully decoupled from game-day teams.
   the bench in order. A starter who did
   not play is replaced by the first bench player who played (`src/lib/fantasy.ts`).
   Fantasy points are computed on demand (`fantasy-points.ts`); the leaderboard counts
-  locked gameweeks only. Pages: `/fantasy`, `/fantasy/leaderboard`.
+  locked gameweeks only. Pages: `/fantasy`, `/fantasy/leaderboard` (rows expand to the last
+  gameweek's counted players with their fantasy points, chip, View team and Compare).
 
 ## Chips
 
@@ -164,6 +180,9 @@ considered and left out. The chip shows on revealed squads and the fantasy leade
 
 Two capture paths run together so nothing is missed:
 
+- **Fines on the scoring screen**: organizers fine from the scoring app too, queued offline with a
+  client UUID (`fines.client_id`, unique) like events. Match and review pages show a **score sheet**
+  per team (`getMatchScoreSheet` in `src/server/points.ts`): G, A, Def, bonus, fines by name, points.
 - **Live scoring** (PWA, offline-first): events tapped during the match. Pitch
   connectivity is unreliable, so events queue locally and sync later. Every event
   carries a client-generated UUID so retries cannot double-count; an **undo** action
@@ -301,6 +320,9 @@ Social only: none of these change points, ratings or bets (`src/server/social.ts
   results, player of the week, top scorer, top assists, most points, best fantasy squad (once
   locked) and fines, as a WhatsApp message (`gameweekRecapText` in `src/lib/share.ts`) and a
   PNG at `/api/gameweeks/[id]/card`.
+- **Group photo**: an organizer marks one wall photo per gameweek (`is_group_photo`, `setGroupPhoto`);
+  `getGroupPhotoId` falls back to the newest. It heads the gameweek page and sits behind the match
+  scoreboard, home results and both PNG cards (`groupPhotoBackground`, JPEG because next/og has no WebP).
 - **Revealed squads**: any manager's lineup for a gameweek whose deadline has passed, from the
   fantasy leaderboard (`/fantasy/squads/[id]`); the open gameweek stays private.
 - **Home**: one raised **game-day card** for the gameweek that kicked off in the last 48 hours,
@@ -358,8 +380,8 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `match_events` | Goal / assist / save / key tackle; client UUID; voided flag; links assist to goal (DB checks: an assist always has a goal, one live assist per goal) |
 | `event_audit_logs` | Who changed what and when, before/after |
 | `violation_types` | Catalog of fineable violations with default deduction |
-| `fines` | Manual deductions: player, gameweek, violation, points, issuer, void state |
-| `fantasy_squads`, `fantasy_squad_players` | A manager's persistent 8-player roster for a season |
+| `fines` | Manual deductions: player, gameweek, violation, points, issuer, void state, optional `client_id` from the offline scoring app |
+| `fantasy_squads`, `fantasy_squad_players` | A manager's persistent 8-player roster for a season; squad name and kit (pattern, primary, secondary) |
 | `fantasy_lineups`, `fantasy_lineup_players` | Per-gameweek snapshot frozen at the lock: starter/bench slot, bench order, captain, cached points |
 | `transfers` | Transfer history; unique per squad per gameweek enforces the 1-transfer limit |
 | `fantasy_chips` | Chips played: squad, gameweek, chip; unique per squad and chip (once a season) and per squad and gameweek (one at a time) |
@@ -375,7 +397,7 @@ Defined in `src/db/schema/` (one file per domain); keep this table in sync with 
 | `achievements` | Badges earned: player, kind, key (career, season, match or gameweek), the gameweek that earned it |
 | `duels` | Fantasy duels: gameweek, challenger and opponent squads, status (pending, accepted, declined) |
 | `mini_leagues`, `mini_league_members` | Private fantasy tables per season (name, join code, owner) and who is in them |
-| `gameweek_photos`, `photo_tags` | Game-day photos (WebP full size and thumbnail in bytea, caption, soft removal) and who is in each |
+| `gameweek_photos`, `photo_tags` | Game-day photos (WebP full size and thumbnail in bytea, caption, soft removal, one group photo per gameweek) and who is in each |
 | `notifications` | In-app notifications (kind, text, link, read time) shown under the masthead bell; `pushed_at` once handed to push, `dedupe_key` for scheduled reminders |
 | `push_subscriptions`, `push_mutes` | Devices that turned on phone notifications (endpoint and keys), and the notification groups a person muted |
 
@@ -485,3 +507,6 @@ in `.env` at it. Never edit an applied migration; change the schema and run
     to Run game day (`/gameweeks/[id]/run`) and match review (`/matches/[id]/review`), fantasy Team / Transfers /
     Points tabs, phone push with reminders, score predictions, goal of the week, props, achievements, duels,
     mini-leagues and game-day photos (each described under Social features and Notifications).
+17. FPL feel (done): compulsory RSVP with Coming late and −10, squad names and kits, Points tab with
+    gameweek stepper, player-gameweek sheet, matchday vs fantasy badges and strip, expandable tables
+    with live refresh, fines on the scoring screen and score sheet, group photo behind results (migration 0024).

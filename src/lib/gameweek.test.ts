@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areRsvpsOpen, areTeamsLocked, homePhase, pickHomeGameweek, teamsLockAt } from "./gameweek";
+import { areRsvpsOpen, areTeamsLocked, homePhase, pickHomeGameweek, rsvpGateGameweek, teamsLockAt } from "./gameweek";
 
 const kickoff = new Date("2026-11-21T16:00:00+03:00");
 
@@ -60,5 +60,25 @@ describe("pickHomeGameweek", () => {
   it("is null with no gameweeks or none left", () => {
     expect(pickHomeGameweek([], new Date(), 48)).toBeNull();
     expect(pickHomeGameweek(weeks, new Date("2027-01-01T00:00:00Z"), 48)).toBeNull();
+  });
+});
+
+describe("rsvpGateGameweek", () => {
+  // Kick-off 16:00 Nairobi (13:00 UTC); RSVPs close at 13:00 Nairobi.
+  const week = { id: "gw", kickoffAt: new Date("2026-11-28T13:00:00Z") };
+  const at = (iso: string) => new Date(iso);
+
+  it("blocks an unanswered player on match day before RSVPs close", () => {
+    expect(rsvpGateGameweek([week], () => false, at("2026-11-28T05:00:00Z"))).toBe(week);
+  });
+
+  it("starts at midnight Nairobi, not UTC", () => {
+    expect(rsvpGateGameweek([week], () => false, at("2026-11-27T20:59:00Z"))).toBeNull();
+    expect(rsvpGateGameweek([week], () => false, at("2026-11-27T21:00:00Z"))).toBe(week);
+  });
+
+  it("lifts once answered, and once RSVPs close", () => {
+    expect(rsvpGateGameweek([week], () => true, at("2026-11-28T05:00:00Z"))).toBeNull();
+    expect(rsvpGateGameweek([week], () => false, at("2026-11-28T10:00:00Z"))).toBeNull();
   });
 });

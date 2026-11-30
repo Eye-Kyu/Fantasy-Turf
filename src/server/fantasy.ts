@@ -17,8 +17,8 @@ import type { DbExecutor } from "@/db/client";
 import {
   fantasyChips, fantasyLineupPlayers, fantasyLineups, fantasySquadPlayers, fantasySquads, gameweeks, players, seasons, transfers,
 } from "@/db/schema";
-import { FANTASY_BUDGET, SQUAD, TRANSFERS_PER_GAMEWEEK } from "@/lib/constants";
-import type { Chip } from "@/lib/domain";
+import { FANTASY_BUDGET, SQUAD, SQUAD_NAME, TRANSFERS_PER_GAMEWEEK } from "@/lib/constants";
+import type { Chip, Kit } from "@/lib/domain";
 import { fitLineup } from "@/lib/fantasy";
 import { areTeamsLocked, teamsLockAt } from "@/lib/gameweek";
 import { fromTenths, toTenths } from "@/lib/rating";
@@ -235,10 +235,11 @@ export async function getLineupForDisplay(
 export async function createSquad(
   db: DbExecutor,
   actor: Actor,
-  input: { seasonId: string; playerIds: string[] },
+  input: { seasonId: string; playerIds: string[]; name?: string },
   now = new Date(),
 ): Promise<void> {
   const ids = [...new Set(input.playerIds)];
+  const name = input.name ?? (await defaultSquadName(db, actor.userId));
   if (ids.length !== SQUAD.SIZE || input.playerIds.length !== SQUAD.SIZE) {
     throw new FantasyError("squad-invalid", `Pick exactly ${SQUAD.SIZE} different players`);
   }
@@ -260,7 +261,7 @@ export async function createSquad(
       [{ id: squadId }] = (await tx.transaction((inner) =>
         inner
           .insert(fantasySquads)
-          .values({ userId: actor.userId, seasonId: input.seasonId, bank: fromTenths(toTenths(FANTASY_BUDGET) - cost).toFixed(1), createdAt: now })
+          .values({ userId: actor.userId, seasonId: input.seasonId, name, bank: fromTenths(toTenths(FANTASY_BUDGET) - cost).toFixed(1), createdAt: now })
           .returning({ id: fantasySquads.id }),
       )) as [{ id: string }];
     } catch (error) {
@@ -272,6 +273,29 @@ export async function createSquad(
     const open = await getOpenGameweek(tx, input.seasonId, now);
     if (open) await ensureLineup(tx, squadId, open, now);
   });
+}
+
+/** "<display name> XI", cut to fit SQUAD_NAME.MAX: the name a squad gets when none is given. */
+async function defaultSquadName(db: DbExecutor, userId: string): Promise<string> {
+  const [player] = await db.select({ displayName: players.displayName }).from(players).where(eq(players.userId, userId));
+  const base = (player?.displayName ?? "My").slice(0, SQUAD_NAME.MAX - 3).trim();
+  return `${base} XI`;
+}
+
+/**
+ * Renames a manager's squad and changes its kit (FPL-style identity). Allowed at any time:
+ * it changes no points. Input is validated by squadIdentitySchema.
+ */
+export async function updateSquadIdentity(
+  db: DbExecutor,
+  actor: Actor,
+  input: { seasonId: string; name: string; kit: Kit },
+): Promise<void> {
+  const squad = await requireSquad(db, actor, input.seasonId);
+  await db
+    .update(fantasySquads)
+    .set({ name: input.name, kitPattern: input.kit.pattern, kitPrimary: input.kit.primary, kitSecondary: input.kit.secondary })
+    .where(eq(fantasySquads.id, squad.id));
 }
 
 /**

@@ -1,13 +1,14 @@
 /**
  * Receives a phone's queued scoring operations. A route handler (not a server action)
  * because the offline queue sends JSON from a background sync, and the response carries
- * the match's current events so the phone can refresh what it shows.
+ * the match's current events and fines so the phone can refresh what it shows.
  */
 import { NextResponse } from "next/server";
 import { getDb } from "@/db/client";
 import { scoringOpsSchema } from "@/lib/schemas";
 import { getCurrentUser, toActor } from "@/server/current-user";
 import { NotFoundError } from "@/server/errors";
+import { listMatchFines } from "@/server/fines";
 import { applyScoringOps, getMatchView } from "@/server/scoring";
 import { z } from "zod";
 
@@ -32,7 +33,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const db = getDb();
     const results = await applyScoringOps(db, toActor(user), id, body.data.ops);
     const { events } = await getMatchView(db, id);
-    return NextResponse.json({ results, events });
+    return NextResponse.json({ results, events, fines: await listMatchFines(db, id) });
   } catch (error) {
     if (error instanceof NotFoundError) return NextResponse.json({ error: "not-found" }, { status: 404 });
     throw error;

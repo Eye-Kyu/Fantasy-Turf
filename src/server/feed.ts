@@ -240,7 +240,7 @@ async function photoItems(db: DbExecutor, q: SourceQuery): Promise<FeedItem[]> {
   const photos = await listPhotos(db, { before: q.before, id: q.id, limit: q.limit });
   return photos.map((p) => ({
     kind: "photo", at: p.createdAt, target: { type: "PHOTO", id: p.id }, gameweekNumber: p.gameweekNumber,
-    uploader: { playerId: p.uploader.playerId ?? "", name: p.uploader.name }, uploaderUserId: p.uploader.userId,
+    uploader: { playerId: p.uploader.playerId ?? "", name: p.uploader.name }, uploaderUserId: p.uploader.userId, isGroupPhoto: p.isGroupPhoto,
     caption: p.caption, tagged: p.tagged, width: p.width, height: p.height,
   }));
 }

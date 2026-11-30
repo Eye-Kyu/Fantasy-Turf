@@ -5,10 +5,12 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
 import { attendanceAuditLogs, attendances, gameweeks, matchEvents, matches } from "@/db/schema";
+import { GOING_STATUSES } from "@/lib/domain";
 import { areTeamsLocked } from "@/lib/gameweek";
 import { type Actor, assertCan } from "./actor";
 import { refreshAfterCorrection } from "./corrections";
 import { NotFoundError } from "./errors";
+import { syncLateArrivalFines } from "./fines";
 import { getGameweekTeams } from "./teams";
 
 export type StepState = "done" | "now" | "later";
@@ -33,7 +35,7 @@ export async function getGameDayChecklist(db: DbExecutor, gameweekId: string, no
 
   const [counts] = await db
     .select({
-      going: sql<number>`count(*) filter (where ${attendances.rsvp} = 'GOING')::int`,
+      going: sql<number>`count(*) filter (where ${attendances.rsvp} in ('GOING', 'GOING_LATE'))::int`,
       attended: sql<number>`count(*) filter (where ${attendances.attended})::int`,
     })
     .from(attendances)
@@ -95,7 +97,7 @@ export async function markGoingAsAttended(db: DbExecutor, actor: Actor, gameweek
     const rows = await tx
       .update(attendances)
       .set({ attended: true })
-      .where(and(eq(attendances.gameweekId, gameweekId), eq(attendances.rsvp, "GOING"), eq(attendances.attended, false)))
+      .where(and(eq(attendances.gameweekId, gameweekId), inArray(attendances.rsvp, [...GOING_STATUSES]), eq(attendances.attended, false)))
       .returning({ playerId: attendances.playerId });
     if (rows.length > 0) {
       await tx.insert(attendanceAuditLogs).values(rows.map((r) => ({
@@ -104,6 +106,9 @@ export async function markGoingAsAttended(db: DbExecutor, actor: Actor, gameweek
     }
     return rows.length;
   });
-  if (marked > 0) await refreshAfterCorrection(db, gameweekId);
+  if (marked > 0) {
+    await syncLateArrivalFines(db, actor, gameweekId);
+    await refreshAfterCorrection(db, gameweekId);
+  }
   return marked;
 }

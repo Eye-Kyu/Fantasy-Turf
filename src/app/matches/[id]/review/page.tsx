@@ -11,7 +11,9 @@ import { formatClock, formatKickoff } from "@/lib/time";
 import { requireUser } from "@/server/current-user";
 import { NotFoundError } from "@/server/errors";
 import { getMatchView, listMatchAudit } from "@/server/scoring";
-import { Notices, Scoreboard, kitClass } from "../../../components";
+import { Notices, ScoreSheet, Scoreboard, kitClass } from "../../../components";
+import { getMatchScoreSheet } from "@/server/points";
+import { getGroupPhotoId } from "@/server/photos";
 import {
   addMissedEventAction, changePlayerAction, lockGameweekAction, motmAction, reconcileAction, voidEventAction,
 } from "../actions";
@@ -83,6 +85,8 @@ export default async function MatchReviewPage({
   const assisted = new Set(live.filter((e) => e.type === "ASSIST").map((e) => e.relatedClientId));
   const openGoals = live.filter((e) => e.type === "GOAL" && !assisted.has(e.clientId));
   const audit = await listMatchAudit(db, id);
+  const sheet = open ? await getMatchScoreSheet(db, id) : [];
+  const photoId = await getGroupPhotoId(db, gameweek.id);
 
   return (
     <main>
@@ -96,7 +100,7 @@ export default async function MatchReviewPage({
       </header>
       <Notices error={error} saved={saved} />
 
-      <Scoreboard teams={teams} score={score} scorers={scorers} />
+      <Scoreboard teams={teams} score={score} scorers={scorers} photoId={photoId} />
 
       <section className="card">
         <h2><Goal aria-hidden="true" />Events</h2>
@@ -132,6 +136,8 @@ export default async function MatchReviewPage({
           })}
         </ul>
       </section>
+
+      <ScoreSheet teams={teams} sheet={sheet} />
 
       {!canReview && <p className="notice error">{playing ? "You play in this match, so someone else has to review it." : "Review opens when teams lock, 3 hours before kick-off."}</p>}
 

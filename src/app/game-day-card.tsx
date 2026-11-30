@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { CalendarDays, ChevronRight, Clock, Coins, Shirt as ShirtIcon, Star, Target, Users } from "lucide-react";
+import type { RsvpStatus } from "@/lib/domain";
 import type { HomePhase } from "@/lib/gameweek";
 import { teamsLockAt } from "@/lib/gameweek";
 import { type GameweekRecap, recapHighlights } from "@/lib/share";
 import { formatCountdown, formatKickoff } from "@/lib/time";
-import { AvatarStack } from "./components";
+import { AvatarStack, photoBackground } from "./components";
 import { rsvpAction } from "./gameweeks/actions";
 import { RsvpButtons } from "./instant";
 
@@ -16,10 +17,10 @@ const PHASE_STATUS: Record<HomePhase, { label: string; className: string }> = {
 };
 
 /** Each match's score as a row that opens the match. */
-function Results({ results }: { results: GameweekRecap["results"] }) {
+function Results({ results, photoId }: { results: GameweekRecap["results"]; photoId?: string | null }) {
   if (results.length === 0) return <p className="gd-quiet">No matches yet.</p>;
   return (
-    <ul className="gd-results">
+    <ul className={`gd-results${photoId ? " on-photo" : ""}`} style={photoBackground(photoId)}>
       {results.map((r) => {
         const [home, away] = r.teams;
         const row = <>{home?.name} <strong>{home?.goals ?? 0}–{away?.goals ?? 0}</strong> {away?.name}</>;
@@ -34,15 +35,17 @@ function Results({ results }: { results: GameweekRecap["results"] }) {
  * the lock you answer and pick your team; then the teams are out; then the matches are
  * live; afterwards the results and the vote. One primary action at each stage.
  */
-export function GameDayCard({ gameweek, phase, now, rsvp, going, recap, voteOpen }: {
+export function GameDayCard({ gameweek, phase, now, rsvp, going, recap, voteOpen, photoId }: {
   gameweek: { id: string; number: number; kickoffAt: Date };
   phase: HomePhase;
   now: Date;
   /** The viewer's own answer, or null if they have no player profile. */
-  rsvp: "GOING" | "NOT_GOING" | "NO_RESPONSE" | null;
+  rsvp: RsvpStatus | null;
   going: readonly { playerId: string; name: string }[];
   recap: GameweekRecap | null;
   voteOpen: boolean;
+  /** The gameweek's group photo, shown behind the results. */
+  photoId?: string | null;
 }) {
   const status = PHASE_STATUS[phase];
   const page = `/gameweeks/${gameweek.id}`;
@@ -81,7 +84,7 @@ export function GameDayCard({ gameweek, phase, now, rsvp, going, recap, voteOpen
         </div>
       )}
 
-      {(phase === "live" || phase === "after") && recap && <Results results={recap.results} />}
+      {(phase === "live" || phase === "after") && recap && <Results results={recap.results} photoId={photoId} />}
       {phase === "after" && highlights.length > 0 && (
         <dl className="gd-highlights">
           {highlights.map((h) => <div key={h.label}><dt>{h.label}</dt><dd>{h.text}</dd></div>)}
@@ -89,7 +92,7 @@ export function GameDayCard({ gameweek, phase, now, rsvp, going, recap, voteOpen
       )}
 
       <div className="gd-actions">
-        {phase === "rsvp" && <Link href="/fantasy" className="button"><ShirtIcon aria-hidden="true" />Pick your team</Link>}
+        {phase === "rsvp" && <Link href="/fantasy?tab=team" className="button"><ShirtIcon aria-hidden="true" />Pick your team</Link>}
         {phase === "locked" && <Link href={`${page}/teams`} className="button"><Users aria-hidden="true" />See the teams</Link>}
         {(phase === "rsvp" || phase === "locked") && <Link href={`${page}#predict`} className="button ghost"><Target aria-hidden="true" />Predict the scores</Link>}
         {phase === "locked" && <Link href="/bets" className="button ghost"><Coins aria-hidden="true" />Place a bet</Link>}

@@ -5,6 +5,9 @@ import { Bell, LogIn } from "lucide-react";
 import { getDb } from "@/db/client";
 import { can } from "@/lib/auth/permissions";
 import { getCurrentUser } from "@/server/current-user";
+import { getRsvpGate } from "@/server/calendar";
+import { RsvpGate } from "./rsvp-gate";
+import { PointsStrip } from "./points-strip";
 import { unreadCount } from "@/server/notifications";
 import { logoutAction } from "./auth-actions";
 import { NavTabs, type NavItem } from "./nav-tabs";
@@ -61,6 +64,8 @@ export default async function RootLayout({ children, sheet }: { children: ReactN
   if (user && can(user.role, "resetPasswords")) admin.push({ href: "/admin/resets", label: "Resets" });
   if (user && can(user.role, "setTraits")) admin.push({ href: "/admin/traits", label: "Traits" });
   const unread = user ? await unreadCount(getDb(), user.userId) : 0;
+  // Match day: nobody gets past this screen until they answer the RSVP (see rsvpGateGameweek).
+  const gate = user ? await getRsvpGate(getDb(), user.playerId) : null;
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
 
   return (
@@ -109,8 +114,15 @@ export default async function RootLayout({ children, sheet }: { children: ReactN
           </nav>
         </header>
         <OfflineBanner />
-        {children}
-        {sheet}
+        {gate ? (
+          <RsvpGate gameweek={gate} />
+        ) : (
+          <>
+            {user && <Suspense fallback={null}><PointsStrip userId={user.userId} playerId={user.playerId} /></Suspense>}
+            {children}
+            {sheet}
+          </>
+        )}
         <footer className="site-footer">
           Crafted by <a href="https://studiomizani.com/" target="_blank" rel="noopener noreferrer">Studio Mizani</a>
         </footer>

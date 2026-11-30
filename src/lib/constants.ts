@@ -2,7 +2,7 @@
  * Single source of truth for league rules. Import these everywhere; never hardcode
  * a point value, squad size or limit elsewhere (see CODING_STANDARDS.md).
  */
-import type { EventType } from "@/lib/domain";
+import type { EventType, Kit } from "@/lib/domain";
 
 /**
  * Players per game-day team. An organizer sets each gameweek's format (4- to 6-a-side)
@@ -56,9 +56,31 @@ export const LOW_CONCEDE = { MAX_CONCEDED: 2, POINTS: 2 } as const;
 
 /**
  * Extra points that are not live events. The man of the match is chosen by an organizer
- * for each match; a late drop-out is someone put on a team who then did not play.
+ * for each match; a late drop-out is someone put on a team who then did not play; no RSVP
+ * is a player who had not answered by the time RSVPs closed (the lock).
  */
-export const BONUS_POINTS = { MAN_OF_THE_MATCH: 5, LATE_DROPOUT: -7 } as const;
+export const BONUS_POINTS = { MAN_OF_THE_MATCH: 5, LATE_DROPOUT: -7, NO_RSVP: -10 } as const;
+
+/**
+ * The catalog violation issued automatically when someone who answered "Coming late" is
+ * marked attended (must match a name in DEFAULT_VIOLATIONS, src/lib/violations.ts).
+ */
+export const LATE_ARRIVAL_VIOLATION = "Late arrival";
+
+/** Fantasy squad name length (database check on fantasy_squads.name). */
+export const SQUAD_NAME = { MIN: 3, MAX: 24 } as const;
+
+/** A new squad's kit until the manager picks one: white with a dark green trim. */
+export const DEFAULT_KIT: Kit = { pattern: "PLAIN", primary: "#f7f7f2", secondary: "#123b2c" };
+
+/**
+ * Colours a manager can pick for their kit. A fixed palette keeps every kit readable on
+ * the pitch and in both themes (no near-pitch greens).
+ */
+export const KIT_COLOURS = [
+  "#f7f7f2", "#111111", "#c8102e", "#ff6b00", "#ffd200", "#1e5bc6",
+  "#6cabdd", "#5b2a86", "#a7194b", "#00a3a3", "#123b2c", "#8a8d91",
+] as const;
 
 /**
  * Game-day teams lock, and RSVPs close, this many hours before kick-off. Sorting

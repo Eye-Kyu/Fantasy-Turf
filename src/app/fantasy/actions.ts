@@ -3,20 +3,25 @@
 import { getDb } from "@/db/client";
 import {
   addPlayerSchema, cancelChipSchema, challengeSchema, duelResponseSchema, freeHitSwapSchema, leagueCodeSchema, leagueIdSchema, leagueNameSchema, lineupSchema,
-  playChipSchema, squadSchema, transferSchema,
+  playChipSchema, squadIdentitySchema, squadSchema, transferSchema,
 } from "@/lib/schemas";
 import { challengeDuel, respondToDuel } from "@/server/duels";
 import { createLeague, joinLeague, leaveLeague } from "@/server/leagues";
 import { cancelChip, freeHitSwap, playChip } from "@/server/chips";
-import { addPlayer, createSquad, setLineup, transferPlayer } from "@/server/fantasy";
+import { addPlayer, createSquad, setLineup, transferPlayer, updateSquadIdentity } from "@/server/fantasy";
 import { runFormAction } from "../action-helper";
 
-const page = () => "/fantasy";
+/** Lineup, kit and chip changes come back to the Pick Team tab (Points is the default while a gameweek is live). */
+const page = () => "/fantasy?tab=team";
 /** Transfers, fill-ups and Free Hit swaps come back to the Transfers tab. */
 const transfersTab = () => "/fantasy?tab=transfers";
 
 export async function createSquadAction(formData: FormData): Promise<void> {
   await runFormAction(formData, { schema: squadSchema, page, invalidPage: "/fantasy", notice: "squad-created", change: (actor, i) => createSquad(getDb(), actor, i) });
+}
+
+export async function squadIdentityAction(formData: FormData): Promise<void> {
+  await runFormAction(formData, { schema: squadIdentitySchema, page, invalidPage: "/fantasy", notice: "squad-identity", change: (actor, i) => updateSquadIdentity(getDb(), actor, i) });
 }
 
 export async function setLineupAction(formData: FormData): Promise<void> {

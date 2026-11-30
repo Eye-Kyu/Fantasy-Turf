@@ -1,11 +1,15 @@
 import { pgEnum } from "drizzle-orm/pg-core";
 import { USER_ROLES } from "../../lib/auth/roles";
-import { CHIPS, EVENT_TYPES, PROP_TAGS, REACTIONS, SOCIAL_TARGETS } from "../../lib/domain";
+import { CHIPS, EVENT_TYPES, KIT_PATTERNS, PROP_TAGS, REACTIONS, RSVP_STATUSES, SOCIAL_TARGETS } from "../../lib/domain";
 
 // Values come from src/lib/auth/roles.ts (see there for what each role may do).
 export const userRole = pgEnum("user_role", USER_ROLES);
 
-export const rsvpStatus = pgEnum("rsvp_status", ["GOING", "NOT_GOING", "NO_RESPONSE"]);
+// Values come from src/lib/domain.ts (GOING_LATE counts as going).
+export const rsvpStatus = pgEnum("rsvp_status", RSVP_STATUSES);
+
+// Fantasy squad kit patterns (src/lib/domain.ts).
+export const kitPattern = pgEnum("kit_pattern", KIT_PATTERNS);
 
 // Values come from src/lib/domain.ts so scoring logic and the database share one list.
 export const eventType = pgEnum("event_type", EVENT_TYPES);

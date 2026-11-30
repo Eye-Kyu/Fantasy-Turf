@@ -525,6 +525,11 @@ a.plate-name:hover { text-decoration: underline; }
   position: sticky; bottom: var(--space-xs); z-index: var(--z-sticky);
   background: var(--color-paper-4); color: var(--color-ink); box-shadow: var(--shadow-float);
 }
+/* Fines on the scoring sheet: a loss-red button, a violation picker, and log rows marked in red. */
+.scoring .chips button.danger { background: var(--color-loss); border-color: var(--color-loss); color: #fff; }
+.violation-picker { display: grid; gap: var(--space-2xs); margin-top: var(--space-sm); }
+.violation-picker .chips button { min-height: 44px; font-size: var(--text-sm); }
+.fine-row { box-shadow: inset 3px 0 0 var(--color-loss); padding-left: var(--space-xs); }
 
 /* ---------- Profile ---------- */
 
@@ -594,7 +599,7 @@ button.reaction.mine, button.reaction.mine:hover { background: var(--color-accen
 .timeline li[class*="kit-"] .event-icon { box-shadow: 0 0 0 2px var(--kit); }
 
 /* Medals for the top three of any table. */
-td.rank .medal {
+.rank .medal {
   display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
   font-size: var(--text-sm); color: var(--color-medal-ink);
 }
@@ -1108,6 +1113,9 @@ button.prop-tag.mine { background: var(--color-accent); color: var(--color-accen
 .photo-grid a { display: block; border-radius: var(--radius-inner); overflow: hidden; aspect-ratio: 1; background: var(--color-paper-3); }
 .photo-grid img { width: 100%; height: 100%; object-fit: cover; display: block; transition: scale var(--dur-short) var(--ease-out); }
 .photo-grid a:hover img { scale: 1.04; }
+.group-photo { margin: 0 0 var(--space-md); display: grid; gap: var(--space-2xs); }
+.group-photo a { display: block; border-radius: var(--radius-control); overflow: hidden; background: var(--color-paper-3); }
+.group-photo img { display: block; width: 100%; height: auto; max-height: 26rem; object-fit: cover; }
 .photo-upload { display: grid; gap: var(--space-sm); }
 .photo-pick { justify-self: start; cursor: pointer; }
 .photo-preview { width: 100%; max-height: 22rem; object-fit: contain; border-radius: var(--radius-control); background: var(--color-paper-3); }
@@ -1144,3 +1152,124 @@ button.account-link.theme-toggle:hover { background: var(--color-paper-3); }
 }
 .site-footer a { color: var(--color-ink); font-weight: 700; text-decoration-color: var(--color-accent); }
 .site-footer a:hover { color: var(--color-accent); }
+
+/* ---------- Points: fantasy and matchday badges, the strip under the masthead ---------- */
+/* Fantasy points are always sky, a player's own matchday points always the raised card colour. */
+.pts-badge {
+  display: inline-flex; align-items: baseline; gap: var(--space-2xs); border-radius: var(--radius-pill);
+  padding: var(--space-3xs) var(--space-sm); font-weight: 700; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums;
+}
+.pts-fantasy { background: var(--color-sky); color: var(--color-sky-ink); }
+.pts-matchday { background: var(--color-card); color: var(--color-card-ink); }
+.pts-badge-label { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; }
+.pts-badge-value { font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--text-md); }
+
+.points-strip { background: var(--color-paper-3); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.points-strip-inner {
+  max-width: var(--container); margin-inline: auto; padding: var(--space-xs) var(--gutter);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-lg);
+}
+.points-strip a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: var(--space-xs); }
+.points-strip a:hover .meta { color: var(--color-ink); }
+.points-strip-gw { font-family: var(--font-display); font-weight: var(--display-weight); }
+@media (max-width: 40rem) { .points-strip-inner { padding-inline: var(--space-md); gap: var(--space-xs) var(--space-md); } }
+
+/* ---------- Points table: position, player, points; tap a row for the details ---------- */
+.ptable { display: grid; border-radius: var(--radius-card); background: var(--color-paper-2); overflow: hidden; max-width: 52rem; }
+.ptable-head, .ptable-row > summary {
+  display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-md);
+}
+.ptable-head { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.ptable-head > :last-child { text-align: right; }
+.ptable-row + .ptable-row { border-top: var(--rule-hair) solid var(--color-rule); }
+.ptable-row > summary { cursor: pointer; list-style: none; min-height: var(--control-h); }
+.ptable-row > summary::-webkit-details-marker { display: none; }
+.ptable-row > summary:hover { background: var(--color-tile-hover); }
+.ptable-row[open] > summary { background: var(--color-paper-3); }
+.ptable-row .rank { color: var(--color-muted); font-family: var(--font-display); font-weight: var(--display-weight); }
+.ptable-name { display: inline-flex; align-items: center; gap: var(--space-xs); font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ptable-pts { justify-self: end; }
+.ptable-body { display: grid; gap: var(--space-sm); padding: var(--space-sm) var(--space-md) var(--space-md); background: var(--color-paper-3); }
+.ptable-body > a { font-size: var(--text-sm); }
+/* The fantasy table adds a gameweek column before the total. */
+.ptable-fantasy .ptable-head, .ptable-fantasy .ptable-row > summary { grid-template-columns: 3rem minmax(0, 1fr) 3.5rem auto; }
+.ptable-fantasy .ptable-gw { justify-self: end; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.ptable-fantasy .ptable-head > :nth-child(3) { text-align: right; }
+.ptable-fantasy .row-main .meta { font-weight: 400; }
+.ptable-row.me > summary { box-shadow: inset 3px 0 0 var(--color-accent); }
+.ptable-players { display: grid; gap: var(--space-3xs); margin: 0; padding: 0; list-style: none; }
+.ptable-players li { display: flex; align-items: center; gap: var(--space-xs); }
+.ptable-players li > :nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ptable-links { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: var(--space-xs); margin: 0; }
+.stat-grid > div { display: grid; gap: var(--space-3xs); padding: var(--space-xs); border-radius: var(--radius-inner); background: var(--color-paper-2); }
+.stat-grid dt { font-size: var(--text-xs); color: var(--color-muted); font-weight: 700; }
+.stat-grid dd { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
+
+/* ---------- Match-day RSVP gate ---------- */
+.rsvp-gate { display: grid; place-items: center; min-height: 60dvh; }
+.rsvp-gate-card { max-width: 32rem; width: 100%; }
+.rsvp-gate-card h1 { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-2xl); margin: 0; }
+.rsvp-gate-card .eyebrow { display: inline-flex; align-items: center; gap: var(--space-2xs); margin: 0; font-weight: 700; font-size: var(--text-sm); }
+.rsvp-gate-card .rsvp-buttons { flex-wrap: wrap; }
+
+/* ---------- Fantasy squad identity: kit shirts and the kit picker ---------- */
+.shirt.shirt-kit { color: inherit; }
+.shirt-card.bench-card .shirt.shirt-kit { opacity: 0.8; }
+.squad-name { display: flex; align-items: center; gap: var(--space-sm); margin: 0; }
+.squad-name .shirt { width: 44px; height: 44px; flex-shrink: 0; }
+.kit-form { display: grid; gap: var(--space-md); }
+.kit-form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-xs); }
+.kit-form legend { font-weight: 700; margin-bottom: var(--space-xs); }
+.kit-options { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.kit-options label { position: relative; cursor: pointer; }
+.kit-options input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.kit-dot { display: block; width: 32px; height: 32px; border-radius: 50%; box-shadow: inset 0 0 0 1px oklch(0% 0 0 / 0.3); }
+.kit-pattern-opt { display: grid; justify-items: center; gap: var(--space-3xs); padding: var(--space-2xs); border-radius: var(--radius-inner); font-size: var(--text-xs); font-weight: 700; }
+.kit-pattern-opt .shirt { width: 40px; height: 40px; }
+.kit-options input:checked + .kit-dot, .kit-options input:checked + .kit-pattern-opt { box-shadow: 0 0 0 3px var(--color-accent); }
+.kit-options input:focus-visible + .kit-dot, .kit-options input:focus-visible + .kit-pattern-opt { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* ---------- Fantasy Points tab: purple head band with the gameweek stepper ---------- */
+.points-head {
+  display: grid; gap: var(--space-sm); padding: var(--space-md); border-radius: var(--radius-card);
+  background: var(--color-accent); color: var(--color-accent-ink);
+}
+.gw-stepper { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-sm); }
+.gw-stepper h2 { margin: 0; text-align: center; display: inline-flex; justify-content: center; align-items: center; gap: var(--space-xs); }
+.gw-stepper .button { color: inherit; }
+.gw-stepper [aria-disabled="true"] { opacity: 0.35; pointer-events: none; }
+.points-figures { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: var(--space-sm); margin: 0; text-align: center; }
+.points-figures > div { display: grid; gap: var(--space-3xs); }
+.points-figures dt { font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.8; }
+.points-figures dd { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--text-xl); font-variant-numeric: tabular-nums; }
+.points-figures dd a { color: inherit; }
+.points-total dd {
+  font-size: var(--text-3xl); padding: var(--space-2xs) var(--space-lg); border-radius: var(--radius-inner);
+  background: var(--color-sky); color: var(--color-sky-ink);
+}
+.points-chip { margin: 0; text-align: center; }
+details.card li a[aria-current="page"] .row-title { color: var(--color-accent); }
+
+/* ---------- Match score sheet ---------- */
+.score-sheet { display: grid; gap: var(--space-md); }
+.score-sheet caption { text-align: left; font-weight: 700; padding-bottom: var(--space-xs); }
+.score-sheet th[scope="row"] { font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); }
+.score-sheet tr.voided th a { color: var(--color-muted); }
+.score-sheet td { text-align: center; font-variant-numeric: tabular-nums; }
+.score-sheet td.wrap { text-align: left; font-size: var(--text-sm); }
+
+/* ---------- Results on the gameweek's group photo ---------- */
+.on-photo {
+  --color-ink: oklch(99% 0 0); --color-card-ink: oklch(99% 0 0); --color-muted: oklch(88% 0 0);
+  background: linear-gradient(oklch(12% 0.02 160 / 0.55), oklch(12% 0.02 160 / 0.82)), var(--photo) center / cover no-repeat;
+  color: var(--color-ink);
+}
+.gd-results.on-photo { padding: var(--space-xs); border-radius: var(--radius-inner); }
+.gd-results.on-photo li { background: oklch(0% 0 0 / 0.35); }
+.plate-info {
+  position: absolute; top: 0; left: 14px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--color-paper-4); color: var(--color-ink);
+}
+.plate-info svg { width: 16px; height: 16px; }

@@ -9,6 +9,7 @@ import { getDb } from "@/db/client";
 import { CARD } from "@/lib/card-colors";
 import { recapHighlights } from "@/lib/share";
 import { getCurrentUser } from "@/server/current-user";
+import { groupPhotoBackground } from "@/server/photos";
 import { NotFoundError } from "@/server/errors";
 import { getGameweekRecap } from "@/server/recap";
 
@@ -25,10 +26,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     throw error;
   }
   const highlights = recapHighlights(recap).slice(0, 6);
+  // The group photo, darkened, sits behind the result when the gameweek has one.
+  const photo = await groupPhotoBackground(getDb(), id, 1080);
 
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "center", padding: 80, background: CARD.field, color: CARD.ink }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "center", padding: 80, background: CARD.field, ...(photo ? { backgroundImage: `url(${photo})`, backgroundSize: "1080px 1080px" } : {}), color: CARD.ink }}>
         <div style={{ fontSize: 34, opacity: 0.8 }}>{recap.final ? "Turf Gong" : "Turf Gong · provisional"}</div>
         <div style={{ fontSize: 76, fontWeight: 700, color: CARD.signal, marginTop: 8 }}>{`Gameweek ${recap.gameweekNumber} in review`}</div>
         <div style={{ display: "flex", flexDirection: "column", marginTop: 40, fontSize: 40, fontWeight: 700 }}>

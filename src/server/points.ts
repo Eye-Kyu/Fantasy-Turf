@@ -4,10 +4,13 @@
  * so a reconciliation fix or a voided fine shows up immediately. (Volume is a few
  * dozen events a week; cache at gameweek lock if this ever gets slow.)
  */
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import type { DbExecutor } from "@/db/client";
-import { attendances, fines, gameDayTeamPlayers, gameweeks, matchEvents, matches, players } from "@/db/schema";
+import { attendances, fines, gameDayTeamPlayers, gameweeks, matchEvents, matches, players, violationTypes } from "@/db/schema";
 import { BONUS_POINTS } from "@/lib/constants";
+import type { RsvpStatus } from "@/lib/domain";
+import { areTeamsLocked, teamsLockAt } from "@/lib/gameweek";
+import { noRsvpDeductions } from "@/lib/scoring/no-rsvp";
 import { seasonAdjustmentTotals } from "./adjustments";
 import { applyFines } from "@/lib/scoring/fines";
 import { type PlayerMatchBreakdown, type ScoringEvent, breakdownMatch } from "@/lib/scoring/engine";
@@ -28,6 +31,8 @@ export interface PlayerGameweekPoints {
   finePoints: number;
   /** Points lost for being put on a team and then not playing (positive); counted once the match is reconciled. */
   dropoutPoints: number;
+  /** Points lost for not answering the RSVP before it closed (positive). */
+  noRsvpPoints: number;
   /** Manual season adjustments (signed); always 0 for a single gameweek. */
   adjustmentPoints: number;
   total: number;
@@ -41,7 +46,7 @@ export interface GameweekPoints {
 
 const emptyRow = (playerId: string, displayName: string): PlayerGameweekPoints => ({
   playerId, displayName, matchesPlayed: 0, goals: 0, assists: 0, saves: 0, keyTackles: 0,
-  eventPoints: 0, bonusPoints: 0, defencePoints: 0, finePoints: 0, dropoutPoints: 0, adjustmentPoints: 0, total: 0,
+  eventPoints: 0, bonusPoints: 0, defencePoints: 0, finePoints: 0, dropoutPoints: 0, noRsvpPoints: 0, adjustmentPoints: 0, total: 0,
 });
 
 /**
@@ -51,8 +56,8 @@ const emptyRow = (playerId: string, displayName: string): PlayerGameweekPoints =
  * if they have an event in it (recording a goal proves they were there). Team bonuses
  * therefore reach everyone who played, but a no-show on a team gets nothing.
  */
-export async function getGameweekPoints(db: DbExecutor, gameweekId: string): Promise<GameweekPoints> {
-  const [gameweek] = await db.select({ lockedAt: gameweeks.lockedAt }).from(gameweeks).where(eq(gameweeks.id, gameweekId));
+export async function getGameweekPoints(db: DbExecutor, gameweekId: string, now = new Date()): Promise<GameweekPoints> {
+  const [gameweek] = await db.select({ lockedAt: gameweeks.lockedAt, kickoffAt: gameweeks.kickoffAt }).from(gameweeks).where(eq(gameweeks.id, gameweekId));
   const final = Boolean(gameweek?.lockedAt);
 
   const matchRows = await db.select({ id: matches.id, reconciledAt: matches.reconciledAt, motmPlayerId: matches.motmPlayerId }).from(matches).where(eq(matches.gameweekId, gameweekId));
@@ -69,11 +74,8 @@ export async function getGameweekPoints(db: DbExecutor, gameweekId: string): Pro
     .from(matchEvents)
     .innerJoin(matches, eq(matches.id, matchEvents.matchId))
     .where(eq(matches.gameweekId, gameweekId));
-  const attended = new Set(
-    (await db.select({ playerId: attendances.playerId, attended: attendances.attended }).from(attendances).where(eq(attendances.gameweekId, gameweekId)))
-      .filter((a) => a.attended)
-      .map((a) => a.playerId),
-  );
+  const attendanceRows = await db.select({ playerId: attendances.playerId, attended: attendances.attended, rsvp: attendances.rsvp }).from(attendances).where(eq(attendances.gameweekId, gameweekId));
+  const attended = new Set(attendanceRows.filter((a) => a.attended).map((a) => a.playerId));
   const fineRows = await db
     .select({ playerId: fines.playerId, points: fines.points, voidedAt: fines.voidedAt })
     .from(fines)
@@ -124,11 +126,25 @@ export async function getGameweekPoints(db: DbExecutor, gameweekId: string): Pro
     if (fine.voidedAt === null) rowsById.get(fine.playerId)!.finePoints += fine.points;
   }
 
-  const names = new Map((await db.select({ id: players.id, name: players.displayName }).from(players)).map((p) => [p.id, p.name]));
+  const everyone = await db.select({ id: players.id, name: players.displayName, userId: players.userId, createdAt: players.createdAt }).from(players);
+  if (gameweek) {
+    const rsvps = new Map<string, RsvpStatus>(attendanceRows.map((a) => [a.playerId, a.rsvp]));
+    const charged = noRsvpDeductions(
+      everyone.map((p) => ({ playerId: p.id, hasAccount: p.userId !== null, joinedAt: p.createdAt })),
+      rsvps, teamsLockAt(gameweek.kickoffAt), areTeamsLocked(gameweek.kickoffAt, now),
+    );
+    for (const [playerId, points] of charged) {
+      const row = rowsById.get(playerId) ?? emptyRow(playerId, "");
+      row.noRsvpPoints = points;
+      rowsById.set(playerId, row);
+    }
+  }
+
+  const names = new Map(everyone.map((p) => [p.id, p.name]));
   const rows = [...rowsById.values()].map((row) => ({
     ...row,
     displayName: names.get(row.playerId) ?? "Unknown player",
-    total: (totals.get(row.playerId) ?? 0) - row.dropoutPoints,
+    total: (totals.get(row.playerId) ?? 0) - row.dropoutPoints - row.noRsvpPoints,
   }));
   rows.sort((a, b) => b.total - a.total || a.displayName.localeCompare(b.displayName));
   return { final, rows };
@@ -151,7 +167,7 @@ export async function getSeasonTotals(db: DbExecutor, seasonId: string): Promise
   for (const gameweekId of await playedGameweekIds(db, seasonId)) {
     for (const row of (await getGameweekPoints(db, gameweekId)).rows) {
       const sum = totals.get(row.playerId) ?? emptyRow(row.playerId, row.displayName);
-      for (const key of ["matchesPlayed", "goals", "assists", "saves", "keyTackles", "eventPoints", "bonusPoints", "defencePoints", "finePoints", "dropoutPoints", "total"] as const) {
+      for (const key of ["matchesPlayed", "goals", "assists", "saves", "keyTackles", "eventPoints", "bonusPoints", "defencePoints", "finePoints", "dropoutPoints", "noRsvpPoints", "total"] as const) {
         sum[key] += row[key];
       }
       totals.set(row.playerId, sum);
@@ -169,4 +185,81 @@ export async function getSeasonTotals(db: DbExecutor, seasonId: string): Promise
     }
   }
   return [...totals.values()].sort((a, b) => b.total - a.total || a.displayName.localeCompare(b.displayName));
+}
+
+/** One player's line on a match's score sheet. */
+export interface ScoreSheetRow {
+  playerId: string;
+  displayName: string;
+  /** False for someone on the team who did not play (marked absent, no events). */
+  played: boolean;
+  goals: number;
+  assists: number;
+  saves: number;
+  keyTackles: number;
+  /** Team bonus, low-concede band and man of the match together. */
+  bonusPoints: number;
+  motm: boolean;
+  /** Unvoided fines issued for this match, by violation name. */
+  fines: { violation: string; points: number }[];
+  /** The late drop-out deduction, positive; 0 until the match is reconciled. */
+  dropoutPoints: number;
+  /** What this match is worth to the player (gameweek-wide fines without a match and the no-RSVP deduction are not here). */
+  total: number;
+}
+
+/**
+ * The score sheet of one match: a row per player on each team with what they did and the
+ * matchday points it earned, fines for this match included. Same rules as getGameweekPoints.
+ */
+export async function getMatchScoreSheet(db: DbExecutor, matchId: string): Promise<{ teamId: string; rows: ScoreSheetRow[] }[]> {
+  const [match] = await db
+    .select({ id: matches.id, gameweekId: matches.gameweekId, reconciledAt: matches.reconciledAt, motmPlayerId: matches.motmPlayerId })
+    .from(matches)
+    .where(eq(matches.id, matchId));
+  if (!match) return [];
+  const members = await db
+    .select({ playerId: gameDayTeamPlayers.playerId, teamId: gameDayTeamPlayers.gameDayTeamId, name: players.displayName })
+    .from(gameDayTeamPlayers)
+    .innerJoin(players, eq(players.id, gameDayTeamPlayers.playerId))
+    .where(eq(gameDayTeamPlayers.matchId, matchId));
+  const events: ScoringEvent[] = await db
+    .select({ id: matchEvents.id, type: matchEvents.type, playerId: matchEvents.playerId, gameDayTeamId: matchEvents.gameDayTeamId, occurredAt: matchEvents.occurredAt, voidedAt: matchEvents.voidedAt })
+    .from(matchEvents)
+    .where(eq(matchEvents.matchId, matchId));
+  const attended = new Set(
+    (await db.select({ playerId: attendances.playerId }).from(attendances).where(and(eq(attendances.gameweekId, match.gameweekId), eq(attendances.attended, true))))
+      .map((a) => a.playerId),
+  );
+  const fineRows = await db
+    .select({ playerId: fines.playerId, violation: violationTypes.name, points: fines.points })
+    .from(fines)
+    .innerJoin(violationTypes, eq(violationTypes.id, fines.violationTypeId))
+    .where(and(eq(fines.matchId, matchId), isNull(fines.voidedAt)))
+    .orderBy(asc(fines.createdAt));
+
+  const withEvents = new Set(events.filter((e) => e.voidedAt === null).map((e) => e.playerId));
+  const roster = members.filter((m) => attended.has(m.playerId) || withEvents.has(m.playerId)).map((m) => ({ playerId: m.playerId, gameDayTeamId: m.teamId }));
+  const teamIds = [...new Set(members.map((m) => m.teamId))];
+  const breakdown = breakdownMatch(events, roster, teamIds) as Map<string, PlayerMatchBreakdown>;
+
+  return teamIds.map((teamId) => ({
+    teamId,
+    rows: members
+      .filter((m) => m.teamId === teamId)
+      .map((m): ScoreSheetRow => {
+        const b = breakdown.get(m.playerId);
+        const motm = b !== undefined && match.motmPlayerId === m.playerId;
+        const bonusPoints = b ? b.bonusPoints + b.defencePoints + (motm ? BONUS_POINTS.MAN_OF_THE_MATCH : 0) : 0;
+        const mine = fineRows.filter((f) => f.playerId === m.playerId).map((f) => ({ violation: f.violation, points: f.points }));
+        const dropoutPoints = !b && match.reconciledAt ? -BONUS_POINTS.LATE_DROPOUT : 0;
+        return {
+          playerId: m.playerId, displayName: m.name, played: b !== undefined,
+          goals: b?.goals ?? 0, assists: b?.assists ?? 0, saves: b?.saves ?? 0, keyTackles: b?.keyTackles ?? 0,
+          bonusPoints, motm, fines: mine, dropoutPoints,
+          total: (b?.eventPoints ?? 0) + bonusPoints - mine.reduce((sum, f) => sum + f.points, 0) - dropoutPoints,
+        };
+      })
+      .sort((a, b) => b.total - a.total || a.displayName.localeCompare(b.displayName)),
+  }));
 }

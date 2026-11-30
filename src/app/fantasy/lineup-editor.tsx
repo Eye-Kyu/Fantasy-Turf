@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import { Armchair, ArrowLeftRight, Check, Zap } from "lucide-react";
+import Link from "next/link";
+import { Armchair, ArrowLeftRight, Check, Info, Zap } from "lucide-react";
+import type { Kit } from "@/lib/domain";
+import { playerGameweekHref } from "@/lib/links";
 import { shirtName } from "@/lib/names";
 import { Shirt, formation } from "../components";
 
@@ -12,8 +15,6 @@ export interface LineupPlayer {
   shortName: string | null;
   price: number;
 }
-
-const money = (value: number) => `${value.toFixed(1)}M`;
 
 /**
  * Runs a state change inside a view transition where the browser has them, so swapped
@@ -31,7 +32,7 @@ function withTransition(change: () => void) {
  * (starter for sub, or two subs to reorder the bench). Tap C to choose the captain.
  * Posts the same fields as before (slot_<id>, captainId), so the server is unchanged.
  */
-export function LineupEditor({ action, gameweekId, starters: initialStarters, bench: initialBench, captainId: initialCaptain, captainTimes, benchBoost, freeHit }: {
+export function LineupEditor({ action, gameweekId, starters: initialStarters, bench: initialBench, captainId: initialCaptain, captainTimes, benchBoost, freeHit, kit, last }: {
   action: (formData: FormData) => Promise<void>;
   gameweekId: string;
   starters: LineupPlayer[];
@@ -40,6 +41,10 @@ export function LineupEditor({ action, gameweekId, starters: initialStarters, be
   captainTimes: "double" | "triple";
   benchBoost: boolean;
   freeHit: boolean;
+  /** The squad's kit, worn on the pitch. */
+  kit?: Kit;
+  /** The last gameweek's matchday points by player id, shown on each plate. */
+  last?: { gameweekId: string; gameweekNumber: number; points: Record<string, number> };
 }) {
   const [starters, setStarters] = useState(initialStarters);
   const [bench, setBench] = useState(initialBench);
@@ -90,7 +95,7 @@ export function LineupEditor({ action, gameweekId, starters: initialStarters, be
           aria-label={`${player.displayName}, ${onBench ? slot.replace("bench", "sub ") : "starter"}. ${isSelected ? "Picked: tap another player to swap." : "Tap to move."}`}
           onClick={() => tap(player.id)}
         >
-          <Shirt />
+          <Shirt kit={kit} />
         </button>
         {!onBench && (
           <label className="cap-toggle">
@@ -100,8 +105,15 @@ export function LineupEditor({ action, gameweekId, starters: initialStarters, be
         )}
         <span className="plate" title={player.displayName}>
           <span className="plate-name">{shirtName(player.displayName, player.shortName)}</span>
-          <span className="plate-meta">{onBench ? `Sub ${slot.replace("bench", "")}, ` : ""}{money(player.price)}</span>
+          <span className="plate-meta plate-points" title={last ? `Gameweek ${last.gameweekNumber} matchday points` : undefined}>
+            {onBench ? `Sub ${slot.replace("bench", "")} · ` : ""}{last ? `${last.points[player.id] ?? 0} pts` : "–"}
+          </span>
         </span>
+        {last && (
+          <Link href={playerGameweekHref(player.id, last.gameweekId)} scroll={false} className="plate-info" aria-label={`${player.displayName}: Gameweek ${last.gameweekNumber} points`}>
+            <Info aria-hidden="true" />
+          </Link>
+        )}
       </div>
     );
   };

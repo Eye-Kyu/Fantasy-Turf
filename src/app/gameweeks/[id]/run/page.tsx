@@ -17,7 +17,8 @@ import { siteUrl } from "../../../site-url";
 import { attendanceAction, markAllHereAction, rsvpAction } from "../../actions";
 import { CopyButton } from "../teams/copy-button";
 
-const RSVP_LABEL = { GOING: "Going", NOT_GOING: "Not going", NO_RESPONSE: "No response" } as const;
+import { isGoing, RSVP_LABEL } from "@/lib/domain";
+
 const CHANGE_LABEL: Record<string, string> = { ...RSVP_LABEL, ATTENDED: "here", ABSENT: "not here" };
 
 /**
@@ -48,9 +49,9 @@ export default async function RunGameDayPage({
   const checklist = await getGameDayChecklist(db, id, now);
   const changes = await listAttendanceAudit(db, id);
   const matches = await getGameweekTeams(db, id);
-  const going = attendance.filter((p) => p.rsvp === "GOING").length;
+  const going = attendance.filter((p) => isGoing(p.rsvp)).length;
   const missing = attendance.filter((p) => p.rsvp === "NO_RESPONSE").map((p) => p.displayName);
-  const goingNotHere = attendance.filter((p) => p.rsvp === "GOING" && !p.attended).length;
+  const goingNotHere = attendance.filter((p) => isGoing(p.rsvp) && !p.attended).length;
   const lockAt = teamsLockAt(gameweek.kickoffAt);
   const reminder = rsvpReminderText({
     gameweekNumber: gameweek.number, closes: formatKickoff(lockAt), going, missing,

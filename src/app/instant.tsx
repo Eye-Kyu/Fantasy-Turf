@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, CircleCheck, X } from "lucide-react";
+import { Check, CircleCheck, Clock, X } from "lucide-react";
+import { RSVP_CHOICES, RSVP_LABEL, type RsvpStatus } from "@/lib/domain";
 import { createContext, type ReactNode, useContext, useOptimistic } from "react";
 import { STAY_FIELD } from "@/lib/forms";
 import { Avatar } from "./components";
@@ -29,12 +30,12 @@ function Hidden({ fields }: { fields: Record<string, string | undefined> }) {
   );
 }
 
-type Rsvp = "GOING" | "NOT_GOING" | "NO_RESPONSE";
+const RSVP_ICON = { GOING: Check, GOING_LATE: Clock, NOT_GOING: X } as const;
 
-/** Going / Not going for one player. `playerId` only when an organizer answers for someone. */
+/** Going / Coming late / Not going for one player. `playerId` only when an organizer answers for someone. */
 export function RsvpButtons({ gameweekId, status, action, playerId, small = false, labels = true }: {
   gameweekId: string;
-  status: Rsvp;
+  status: RsvpStatus;
   action: Action;
   playerId?: string;
   small?: boolean;
@@ -44,7 +45,9 @@ export function RsvpButtons({ gameweekId, status, action, playerId, small = fals
   const [shown, set] = useOptimistic(status);
   return (
     <span className="row-actions rsvp-buttons">
-      {(["GOING", "NOT_GOING"] as const).map((choice) => (
+      {RSVP_CHOICES.map((choice) => {
+        const Icon = RSVP_ICON[choice];
+        return (
         <form
           key={choice}
           data-instant=""
@@ -55,11 +58,12 @@ export function RsvpButtons({ gameweekId, status, action, playerId, small = fals
         >
           <Hidden fields={{ gameweekId, playerId, status: choice }} />
           <button type="submit" className={`${small ? "small" : ""}${shown === choice ? "" : " ghost"}`} aria-pressed={shown === choice}>
-            {labels && (choice === "GOING" ? <Check aria-hidden="true" /> : <X aria-hidden="true" />)}
-            {choice === "GOING" ? "Going" : "Not going"}
+            {labels && <Icon aria-hidden="true" />}
+            {RSVP_LABEL[choice]}
           </button>
         </form>
-      ))}
+        );
+      })}
     </span>
   );
 }
